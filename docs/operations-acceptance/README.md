@@ -25,8 +25,9 @@ Operational RPO- und RTO-Testziele sind ≤300 s beziehungsweise ≤4 h. Es sind
 | Operational/SLA Alert Response                                     | PENDING                                   | Kein realer Bereitschaftslauf; lokaler Receiver misst keine menschliche Reaktion                    |
 | Operational RPO/RTO Plan                                           | READY FOR APPROVAL                        | Testziele freigegeben; repräsentative Quelle, Recovery-Umgebung und Messscope gesondert freizugeben |
 | Operational/SLA RPO/RTO                                            | PENDING                                   | Kein repräsentativer operativer Messlauf                                                            |
-| IAM Least Privilege                                                | BLOCKED                                   | Reale IONOS ContractUserId erforderlich; kein Workaround                                            |
-| Staging Recovery                                                   | BLOCKED                                   | Genehmigte Quelle und Principal erforderlich; kein Workaround                                       |
+| IAM Least Privilege                                                | BLOCKED                                   | `IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId`; kein Workaround                |
+| Staging Recovery preparation                                       | READY                                     | Runbook, evidence schema and local validate-only preflight prepared; no external execution claimed  |
+| Staging Recovery execution                                         | BLOCKED                                   | Awaiting approved source/principal; IAM least-privilege status remains separately blocked           |
 | Vertragliche SLA-Abnahme                                           | NOT ASSESSED                              | Keine Vertragszahlen oder SLA-Abnahme behauptet                                                     |
 
 ## Vorhandene Implementierung und Tests
@@ -40,6 +41,8 @@ Die bestehenden Watchdog-Tests decken fünf isolierte Fehlerklassifikationen, si
 Der nächste passende Schritt ist ein separat genehmigter menschlicher On-call-Drill über einen vorhandenen, vom Betreiber freigegebenen externen Kanal. Das kann PagerDuty sein, ist aber optional; ein selbst betriebener Webhook oder anderer freigegebener Kanal ist ebenfalls möglich. Ohne externen Kanal bleibt menschliche Zustellung/ACK pending, während Core Alerting abgeschlossen ist.
 
 Operational RPO/RTO benötigen eine eigene repräsentative, autorisierte Non-Production-Messung. Die historischen technischen Baselines sind keine SLA-Evidence. IAM und Staging Recovery bleiben aus ihren dokumentierten Autorisierungsgründen blockiert.
+
+The executable Staging preparation is in [the Staging Recovery runbook](STAGING-RECOVERY-RUNBOOK.md), with a `NOT_EXECUTED` evidence template and a side-effect-free, validate-only preflight. The existing local restore command remains restricted to loopback `test` databases and is not a remote-Staging restore tool. The real execution remains blocked until an approved non-production source, isolated target, scoped principal, and change authorization are provided.
 
 ## Grenzen und Validierung
 

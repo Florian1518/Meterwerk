@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "executionStatus": "NOT_EXECUTED",
+  "result": "BLOCKED",
+  "run": {
+    "runId": null,
+    "operatorRef": null,
+    "reviewerRef": null,
+    "changeRef": null,
+    "startedAtUtc": null,
+    "incidentDeclaredAtUtc": null,
+    "closedAtUtc": null
+  },
+  "scope": {
+    "environment": "staging",
+    "sourceRef": null,
+    "sourceVersionRef": null,
+    "targetRef": null,
+    "principalRef": null,
+    "recoveryMode": null,
+    "backupCapturedAtUtc": null,
+    "selectedRecoveryPointAtUtc": null,
+    "backupSha256": null,
+    "backupSizeBytes": null,
+    "manifestRef": null
+  },
+  "timeline": {
+    "restoreStartedAtUtc": null,
+    "restoreEndedAtUtc": null,
+    "serviceReadyAtUtc": null,
+    "applicationReadyAtUtc": null,
+    "integrityCheckStartedAtUtc": null,
+    "integrityCheckEndedAtUtc": null,
+    "smokeStartedAtUtc": null,
+    "smokeEndedAtUtc": null,
+    "operatorValidatedAtUtc": null,
+    "healthyAtUtc": null,
+    "cleanupStartedAtUtc": null,
+    "cleanupEndedAtUtc": null
+  },
+  "checks": {
+    "backupIntegrity": "NOT_RUN",
+    "migrationStatus": "NOT_RUN",
+    "databaseHealth": "NOT_RUN",
+    "applicationHealth": "NOT_RUN",
+    "dataIntegrity": "NOT_RUN",
+    "attachmentIntegrity": "NOT_RUN",
+    "functionalSmoke": "NOT_RUN",
+    "cleanup": "NOT_RUN"
+  },
+  "measurements": {
+    "rpoSeconds": null,
+    "rtoSeconds": null,
+    "restoreDurationSeconds": null,
+    "operationalRpoTestTargetSeconds": 300,
+    "operationalRtoTestTargetSeconds": 14400,
+    "targetsAreContractual": false
+  },
+  "evidenceRefs": [],
+  "findings": [],
+  "limitations": [
+    "Template is not execution evidence.",
+    "RPO/RTO remain unmeasured until a real approved recovery run.",
+    "Test targets are not SLA commitments."
+  ]
+}

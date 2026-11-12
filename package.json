@@ -67,12 +67,13 @@
     "demo:reset": "node scripts/demo-reset.mjs",
     "demo:verify": "node --import tsx scripts/demo-verify.mjs",
     "smoke:staging": "node scripts/smoke-staging.mjs",
+    "staging:recovery:preflight": "node scripts/staging-recovery-preflight.mjs --validate-only",
     "demo:verify-all": "node scripts/demo-verify-all.mjs",
     "docs:check": "node scripts/docs-check.mjs",
     "docs:validate": "node scripts/docs-validation.mjs",
     "acceptance:software": "node scripts/software-acceptance.mjs",
     "dr:regression": "vitest run tests/disaster-recovery.test.ts tests/dr-recovery.test.ts tests/backup.test.ts",
-    "test:recovery": "node --test tests/recovery-negative-result.test.mjs tests/pitr-archive.test.mjs && pnpm dr:regression"
+    "test:recovery": "node --test tests/recovery-negative-result.test.mjs tests/pitr-archive.test.mjs tests/staging-recovery-preflight.test.mjs && pnpm dr:regression"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
