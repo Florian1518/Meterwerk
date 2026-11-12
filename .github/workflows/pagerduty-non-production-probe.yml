@@ -1,0 +1,41 @@
+name: PagerDuty Non-Production Provider Probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_non_production_only:
+        description: Confirm this creates one PagerDuty STALE_PIPELINE test alert in the approved non-production service.
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pagerduty-non-production-provider-probe
+  cancel-in-progress: false
+
+jobs:
+  provider-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - name: Send one confirmed non-production provider probe
+        env:
+          MANUAL_NON_PRODUCTION_CONFIRMATION: ${{ inputs.confirm_non_production_only }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          PAGERDUTY_ROUTING_KEY: ${{ secrets.PAGERDUTY_ROUTING_KEY }}
+        run: node scripts/pagerduty-provider-probe.mjs
+      - name: Upload credential-free probe audit
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pagerduty-non-production-probe-${{ github.run_id }}
+          path: artifacts/pagerduty-provider-probe/audit.jsonl
+          if-no-files-found: ignore
+          retention-days: 90

@@ -15,20 +15,30 @@
 | Audit                                                                     | Lokale JSONL-Datei und Workflow-Artefakt, 30 Tage Retention                                                                              | Append-only-Schreibweise ist kein manipulationssicherer externer Auditdienst                                               |
 | [Mailadapter](../../src/server/mail.ts)                                   | Local füllt RAM-Outbox; andere Provider liefern `accepted:false`                                                                         | SMTP/API-Konfigurationsnamen belegen weder Adapter noch Anbieterfreigabe                                                   |
 
-Die Prüfung von Code und Betriebsdokumentation hat keine genehmigte externe
-Route für diesen Drill ergeben. Nicht geprüfte Accounts oder Secret-Stores
-werden weder als verfügbar noch als nicht existent behauptet. Es wurden keine
-Credentials gelesen. Master enthält nicht automatisch sämtliche separat
+Der Betreiber hat PagerDuty Events API v2 für einen ausschließlich
+Non-Production-Test freigegeben. Damit ist der Provider/Scope gewählt, aber
+weder ein PagerDuty-Service noch dessen Integration Key ist hiermit als
+eingerichtet oder verfügbar bestätigt. Es wurden keine Credentials gelesen.
+Master enthält nicht automatisch sämtliche separat
 getesteten WAL-/Startup-Implementierungen; Kandidatenabgleich ist ein späteres
 Deployment-Gate, keine Rücknahme der technischen Abnahme.
 
 ## Empfohlener separater Pfad
 
-Empfehlung: den bereits vom Betreiber genehmigten On-call-Dienst nutzen, sofern
-er den Receipt-/ACK-Vertrag erfüllt. Falls noch keiner genehmigt ist, ist ein
-dedizierter Non-Production-Service eines Incident-/On-call-Anbieters die
-bevorzugte Option; PagerDuty Events API v2 ist ein zu genehmigender Kandidat,
-kein vorhandener oder gebuchter Dienst.
+Ausgewählt: dedizierter PagerDuty-Non-Production-Service über Events API v2.
+Der Scope ist genehmigt; Servicebindung, Empfänger, Routing und Repository
+Secret müssen vor einer externen Ausführung separat eingerichtet und geprüft
+werden. Integration Key ausschließlich als GitHub Repository Secret
+`PAGERDUTY_ROUTING_KEY`; nie in Git, CLI-Argumenten, Artefakten oder Logs.
+
+Einrichtung: im PagerDuty Non-Production-Service **Integrations → Add an
+integration → Events API V2** auswählen (z. B. `Meterwerk Non-Production
+Drills`). Im GitHub Repository `Florian1518/Meterwerk` unter **Settings →
+Secrets and variables → Actions → New repository secret** den Namen
+`PAGERDUTY_ROUTING_KEY` verwenden und den Integration Key direkt in das Secret-
+Feld übertragen. Der Betreiber hat Florian1518 als Drill-Operator benannt;
+konkreter Service, Route, Empfänger und Bereitschaftsbesetzung sind noch zu
+bestätigen.
 
 ```mermaid
 flowchart LR
@@ -53,11 +63,11 @@ Der existierende akzeptierte Watchdog bleibt unverändert.
 
 ## Optionen und tatsächliche Aussagekraft
 
-| Option                                            | Geprüfte Providerfunktion                                                        | Zusätzlich für unsere Abnahme nötig                                                                                                                                                |
-| ------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dedizierter On-call-Service, Kandidat PagerDuty   | Asynchrone Alert-Ingestion; Incident-Verarbeitung; Folgeaktionen für ACK/Resolve | Konkreten Plan und Service prüfen; Incident-/Notification-Logs, echte menschliche Identität, Receivernachweis und Eskalationsplan freigeben; Ingestion-Antwort allein genügt nicht |
-| Genehmigter Slack-Kanal mit eigener App           | Incoming Webhook postet Nachricht; Erfolg meist HTTP 200 mit `ok`                | Separater Nachrichtennachweis mit ID/Zeit sowie authentifizierte Interaktion oder auditiertes Operatorprotokoll; Webhook allein deckt On-call/Seen/ACK nicht ab                    |
-| Genehmigter SMS-/Messaging-Kanal, Kandidat Twilio | Status-Callbacks für Zustellstatus; Read-Status nur bei unterstützten Kanälen    | Providerstatus von tatsächlichem Sehen trennen; Rückantwort/ACK sicher der Person und Incident-ID zuordnen; eigene Eskalation und Empfängerfreigabe                                |
+| Option                                              | Geprüfte Providerfunktion                                                        | Zusätzlich für unsere Abnahme nötig                                                                                                                                              |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PagerDuty Events API v2, Non-Production freigegeben | Asynchrone Alert-Ingestion; Incident-Verarbeitung; Folgeaktionen für ACK/Resolve | Service/Integration und Empfänger prüfen; Incident-/Notification-Logs, echte menschliche Identität, Receivernachweis und Eskalationsplan freigeben; HTTP 202 allein genügt nicht |
+| Genehmigter Slack-Kanal mit eigener App             | Incoming Webhook postet Nachricht; Erfolg meist HTTP 200 mit `ok`                | Separater Nachrichtennachweis mit ID/Zeit sowie authentifizierte Interaktion oder auditiertes Operatorprotokoll; Webhook allein deckt On-call/Seen/ACK nicht ab                  |
+| Genehmigter SMS-/Messaging-Kanal, Kandidat Twilio   | Status-Callbacks für Zustellstatus; Read-Status nur bei unterstützten Kanälen    | Providerstatus von tatsächlichem Sehen trennen; Rückantwort/ACK sicher der Person und Incident-ID zuordnen; eigene Eskalation und Empfängerfreigabe                              |
 
 Primärquellen, geprüft am 12.11.2026:
 [PagerDuty Events API v2](https://docs.pagerduty.com/developer/events-api-v2-overview),
@@ -112,6 +122,30 @@ Die Empfehlung ist eine Architekturentscheidung zur Freigabe, keine Aussage
   ACK, Provider-Resolve oder Auditabschluss dürfen Health nicht verändern.
   Resolve erst nach unabhängig bestätigter Reparatur; automatische Provider-
   Auflösung vor diesem Nachweis für den Drill deaktivieren oder ausschließen.
+
+## Isolierter Adapter und Probe
+
+`scripts/pagerduty-events-v2.mjs` baut ein geschlossenes Events API v2
+Trigger-Envelope. Es erlaubt nur `STALE_PIPELINE`, `non-production-drill`,
+UTC-Zeit und eine Diagnose-Allowlist; unbekannte Felder werden abgewiesen.
+Dispatchversuch wird vor dem Request auditiert. Credential, HTTP-, Timeout-,
+Audit- und Providerantwortfehler enden fail-closed. Ein gültiger HTTP 202 wird
+nur als `PAGERDUTY_PROVIDER_ACCEPTED` protokolliert und niemals als externe
+Zustellung oder menschlicher Empfang.
+
+Events API v2 202-Antwort enthält keine Incident-ID oder Incident-Erstellzeit.
+`providerResponseReceivedAtUtc` ist lokal erfasste Zeit des HTTP-Responses;
+PagerDuty Incident-ID/-Zeit und tatsächlicher Kanalempfang müssen separat aus
+PagerDuty-Readback/Benachrichtigungsevidence erfasst werden. Das unveränderte
+Loopback-Watchdog bleibt technische synthetische Evidence. Die manuelle
+Workflow-Probe ist nur ein einzelner Providerintegrationstest und kein
+vollständiger On-call-Drill.
+
+GitHub Workflow `PagerDuty Non-Production Provider Probe` ist manuell,
+explizit zu bestätigen, read-only und speichert ein bereinigtes Audit-Artefakt
+90 Tage. Vor Aufruf muss der PagerDuty-Key sicher als Repository Secret
+`PAGERDUTY_ROUTING_KEY` bereitstehen. Tests verwenden ausschließlich gemockte
+HTTP-Antworten.
 
 ## Implementierungsvorbereitung ohne Ausführung
 

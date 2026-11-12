@@ -2,9 +2,11 @@
 
 [Paket](README.md) · [Drill](ON-CALL-DRILL.md) · [Messplan](RPO-RTO-PLAN.md)
 
-**Aktuell NO-GO für Ausführung.** Das Verfahren und der Messplan liegen zur
-Freigabe vor; Freigaben, Providerzugang und geprüfte separate Implementierung
-sind nicht belegt. Die geschlossene technische Abnahme bleibt unverändert.
+**Aktuell NO-GO für externe Ausführung.** PagerDuty Events API v2 ist für
+Non-Production freigegeben; ein dedizierter PagerDuty-Service und dessen
+GitHub-Repository-Secret `PAGERDUTY_ROUTING_KEY` sind noch nicht bereitgestellt.
+Übrige Rollen-, Scope- und Implementierungsfreigaben bleiben erforderlich.
+Die geschlossene technische Abnahme bleibt unverändert.
 
 ## Freigabematrix
 
@@ -12,17 +14,17 @@ Jede Entscheidung benötigt benannte Person, UTC-Datum, unveränderliche
 Freigabereferenz und den genau genehmigten Plan-/Kandidatenstand. Alle Felder
 sind derzeit offen; Rollen sind Vorschläge, keine behauptete Beauftragung.
 
-| ID  | Entscheidung / benötigte Angaben                                                                                                         | Vorgeschlagener Entscheider                  | Aktuell                                      |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------- |
-| A1  | Provider, Region/Plan, dedizierter Non-Production-Service und Kanal; Receipt-Semantik, authentifizierte ACK-/Read-Evidence               | Operations Owner / Provider Owner            | PENDING                                      |
-| A2  | Expliziter Versandauftrag: Primary/Backup-Empfängerreferenzen, erlaubte Eskalation, Endgeräte, Abbruchkontakt                            | Operations Owner und teilnehmende Operatoren | PENDING                                      |
-| A3  | Sicherer Credential-Scope und Provisionierungsverantwortlicher, Allowlist, Callback-/Readback-Verfahren, Berechtigungen                  | Security / Provider Owner                    | PENDING; keine Secrets anfordern oder lesen  |
-| A4  | Isolierte Quelle/Heartbeat, Observer-Host, Zeitsynchronisation, Plan-/Adapter-/Deployment-SHAs, Start-/Endfenster                        | Platform Operator / Drill Lead               | PENDING                                      |
-| A5  | Ziele unten, Fehlergrenzen, Rollentrennung und realistische On-call-Bedingungen                                                          | Operations Owner                             | PENDING                                      |
-| A6  | RPO/RTO-Quelle und frisches Ziel, externer Speicher/Principal, Datengröße/Lastprofil, Schlüsselzugriffsverfahren und Restoreberechtigung | Daten-/Platform Owner                        | PENDING; IAM/Staging-Blocker bleiben bindend |
-| A7  | Scope aller Serviceabhängigkeiten, Incident-Startpunkt, Geschäftsablauf und Stabilitätskriterium                                         | Service Owner                                | PENDING                                      |
-| A8  | Evidence-Store, Zugriffsrollen, Retention/Löschfreigabe, redigierte Providerbelege, unabhängiger Reviewer                                | Security / Evidence Owner                    | PENDING                                      |
-| A9  | Separater Implementierungs-/Testauftrag, bestandene Adapter-/Observer-Prüfung, danach konkrete einmalige Ausführungsfreigabe             | Engineering Reviewer / Drill Lead            | PENDING                                      |
+| ID  | Entscheidung / benötigte Angaben                                                                                                         | Vorgeschlagener Entscheider                  | Aktuell                                                                          |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| A1  | Provider, Region/Plan, dedizierter Non-Production-Service und Kanal; Receipt-Semantik, authentifizierte ACK-/Read-Evidence               | Operations Owner / Provider Owner            | PagerDuty Events API v2 / Non-Production approved; service and route PENDING     |
+| A2  | Expliziter Versandauftrag: Primary/Backup-Empfängerreferenzen, erlaubte Eskalation, Endgeräte, Abbruchkontakt                            | Operations Owner und teilnehmende Operatoren | PENDING                                                                          |
+| A3  | Sicherer Credential-Scope und Provisionierungsverantwortlicher, Allowlist, Callback-/Readback-Verfahren, Berechtigungen                  | Security / Provider Owner                    | PENDING; Repository Secret `PAGERDUTY_ROUTING_KEY` required; no secret read      |
+| A4  | Isolierte Quelle/Heartbeat, Observer-Host, Zeitsynchronisation, Plan-/Adapter-/Deployment-SHAs, Start-/Endfenster                        | Platform Operator / Drill Lead               | PENDING                                                                          |
+| A5  | Ziele unten, Fehlergrenzen, Rollentrennung und realistische On-call-Bedingungen                                                          | Operations Owner                             | RPO ≤300 s and RTO ≤4 h approved as drill test targets only; other gates PENDING |
+| A6  | RPO/RTO-Quelle und frisches Ziel, externer Speicher/Principal, Datengröße/Lastprofil, Schlüsselzugriffsverfahren und Restoreberechtigung | Daten-/Platform Owner                        | PENDING; IAM/Staging-Blocker bleiben bindend                                     |
+| A7  | Scope aller Serviceabhängigkeiten, Incident-Startpunkt, Geschäftsablauf und Stabilitätskriterium                                         | Service Owner                                | PENDING                                                                          |
+| A8  | Evidence-Store, Zugriffsrollen, Retention/Löschfreigabe, redigierte Providerbelege, unabhängiger Reviewer                                | Security / Evidence Owner                    | PENDING                                                                          |
+| A9  | Separater Implementierungs-/Testauftrag, bestandene Adapter-/Observer-Prüfung, danach konkrete einmalige Ausführungsfreigabe             | Engineering Reviewer / Drill Lead            | PENDING                                                                          |
 
 Eine Providerfreigabe allein ist kein GO. Kein Operator muss Credentials in
 Git/Chat offenlegen; erforderlich ist die nicht geheime Referenz auf die
@@ -38,21 +40,21 @@ wenn der genehmigte Messscope auch externe Benachrichtigung enthält. Nicht
 anwendbare Freigaben ausdrücklich mit Scopebegründung im Review ausschließen;
 keine fehlende erforderliche Freigabe durch Nichtanwendbarkeit ersetzen.
 
-## Zielvorschläge – noch nicht genehmigt
+## Zielvorschläge und genehmigte Testziele
 
-| ID  | Metrik / Parameter                       | Vorschlag                                                            | Bedeutung                                                                    |
-| --- | ---------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| T1  | Stale-Schwelle / separater Observer-Poll | 900 s / 60 s                                                         | Nur neue isolierte Übung; existierenden Cron nicht ändern                    |
-| T2  | First observable failure → detection     | ≤120 s                                                               | Eigenständige Poll-Ausführung belegen, Scheduling-Lücken mitzählen           |
-| T3  | Detection → external receipt             | ≤120 s                                                               | Bis zum genehmigten Empfangspunkt, nicht bloß API-Annahme                    |
-| T4  | External receipt → echte Human ACK       | ≤300 s                                                               | Tatsächliche menschliche Reaktion unter genehmigter Besetzung                |
-| T5  | ACK → recovery start                     | ≤300 s                                                               | Diagnosezeit eingeschlossen; keine Auto-Reparatur vor ACK im ersten Drill    |
-| T6  | Recovery start → heartbeat healthy       | ≤180 s                                                               | Zwei frische Polls; kein Meterwerk-Service-RTO                               |
-| T7  | Operational RPO                          | ≤300 s                                                               | Repräsentatives genehmigtes Profil; unabhängige Persistenz-/Restore-Evidence |
-| T8  | Operational RTO Normalfall               | ≤4 h                                                                 | Genehmigte Incident-Referenz bis vollständiger Geschäftsdienst               |
-| T9  | Operational RTO kompromittierter Host    | ≤8 h                                                                 | Separater späterer Scope, nicht erste On-call-Übung                          |
-| T10 | Zeitunsicherheit / Stabilitätsfenster    | ≤1 s pro Zeitquelle; 5 min stabil, Probe alle 30 s                   | Bei fehlender Clock-Evidence keine belastbare Timing-Abnahme                 |
-| T11 | Evidence-Retention                       | 90 Tage ab Abschluss; offene Findings bis Reviewfreigabe aufbewahren | Store und konkrete Löschregel vorab genehmigen                               |
+| ID  | Metrik / Parameter                       | Vorschlag                                          | Bedeutung                                                                                                |
+| --- | ---------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| T1  | Stale-Schwelle / separater Observer-Poll | 900 s / 60 s                                       | Nur neue isolierte Übung; existierenden Cron nicht ändern                                                |
+| T2  | First observable failure → detection     | ≤120 s                                             | Eigenständige Poll-Ausführung belegen, Scheduling-Lücken mitzählen                                       |
+| T3  | Detection → external receipt             | ≤120 s                                             | Bis zum genehmigten Empfangspunkt, nicht bloß API-Annahme                                                |
+| T4  | External receipt → echte Human ACK       | ≤300 s                                             | Tatsächliche menschliche Reaktion unter genehmigter Besetzung                                            |
+| T5  | ACK → recovery start                     | ≤300 s                                             | Diagnosezeit eingeschlossen; keine Auto-Reparatur vor ACK im ersten Drill                                |
+| T6  | Recovery start → heartbeat healthy       | ≤180 s                                             | Zwei frische Polls; kein Meterwerk-Service-RTO                                                           |
+| T7  | Operational RPO Testziel                 | ≤300 s, vom Betreiber für den Drill freigegeben    | Nur Testziel; repräsentatives Profil und unabhängige Persistenz-/Restore-Evidence erforderlich; kein SLA |
+| T8  | Operational RTO Testziel                 | ≤4 h, vom Betreiber für den Drill freigegeben      | Nur Testziel; Incident-Referenz bis vollständiger Geschäftsdienst; kein SLA                              |
+| T9  | Operational RTO kompromittierter Host    | ≤8 h                                               | Separater späterer Scope, nicht erste On-call-Übung                                                      |
+| T10 | Zeitunsicherheit / Stabilitätsfenster    | ≤1 s pro Zeitquelle; 5 min stabil, Probe alle 30 s | Bei fehlender Clock-Evidence keine belastbare Timing-Abnahme                                             |
+| T11 | Evidence-Retention                       | mindestens 90 Tage ab Abschluss, Betreiberziel     | Storezugriff und konkrete Löschregel weiterhin freizugeben                                               |
 
 Incident→Detection, Incident→ACK und Incident→Healthy werden immer vollständig
 gemessen, auch wenn ihre Einzelziele erst der Owner bestimmt. Die erste
@@ -87,10 +89,10 @@ Freigabe `BLOCKED`, unzureichende Evidence `INCONCLUSIVE`. Ein vollständig
 belegter Zielverstoß ist `FAILED` und darf nicht als „nur unklar“ abgeschwächt
 werden. Fehlhistorie und begründete Ausnahmen bleiben sichtbar.
 
-## Betreiberformular: auszufüllen, bevor Implementierung beauftragt wird
+## Verbleibende Betreiberfreigaben vor Ausführung
 
-- Provider-/Service-/Kanalreferenz und konkret nachweisbarer externer Receipt:
-  **offen**.
+- PagerDuty Non-Production-Service, Routing-/Empfängerregeln und konkret
+  nachweisbarer externer Receipt: **offen**.
 - Primary, Backup, Lead, Reviewer, genehmigter Abbruchkontakt: **offen**.
 - Sicherer Credential-Provisionierungsowner und nicht geheime Referenz: **offen**.
 - Isolierte Source/Observer/Ziel, Last-/Service-Scope, UTC-Fenster: **offen**.
@@ -98,7 +100,8 @@ werden. Fehlhistorie und begründete Ausnahmen bleiben sichtbar.
 - Evidence-Store/Retention, A1–A9-Referenzen, separater Implementierungsauftrag:
   **offen**.
 
-Nächster Schritt ist dieses Formular und eine Planfreigabe, nicht der Versand
-eines Testalarms. Anschließend Adapter/Observer separat entwickeln/reviewen und
-erst dann einmalige Ausführung freigeben. RPO/RTO-Drills benötigen ihre eigene
+Nächster Schritt für eine einzelne Providerprobe ist den dedizierten PagerDuty-
+Service anzulegen und den Integration Key als GitHub Secret bereitzustellen;
+danach wird die bereits vorbereitete manuelle Probe gesondert ausgelöst.
+Dies ist noch kein vollständiger Drill. RPO/RTO-Drills benötigen ihre eigene
 Umgebungs-/Restore-Autorisierung und dürfen IAM/Staging-Blocker nicht umgehen.

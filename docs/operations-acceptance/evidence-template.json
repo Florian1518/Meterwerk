@@ -32,8 +32,8 @@
     "deliveryToHumanAcknowledgement": null,
     "acknowledgementToRecoveryStart": null,
     "recoveryStartToHealthy": null,
-    "operationalRpo": null,
-    "operationalRto": null,
+    "operationalRpo": 300000,
+    "operationalRto": 14400000,
     "clockUncertainty": null
   },
   "timestamps": {
@@ -58,6 +58,9 @@
   "timingEvidence": [],
   "dispatchAttempts": [],
   "externalReceipt": {
+    "providerResponseReceivedAtUtc": null,
+    "pagerDutyIncidentId": null,
+    "pagerDutyIncidentCreatedAtUtc": null,
     "receivedAtUtc": null,
     "providerMessageId": null,
     "receiptPointRef": null,

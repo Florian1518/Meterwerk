@@ -75,11 +75,15 @@ kein exakter Seen-Zeitpunkt. Capture-Zeit und Ereigniszeit nicht verwechseln.
 wenn nicht belegt. `notificationDispatchedAtUtc` ist der erste reale Versuch;
 späterer Erfolg löscht keinen früheren Timeout.
 
-`externalReceipt`: `receivedAtUtc`, `providerMessageId`, `receiptPointRef`,
-`correlationId`, `verificationMethod` (`SIGNED_CALLBACK`/
+`externalReceipt`: `providerResponseReceivedAtUtc` (lokale Zeit, zu der die
+Events-API-v2-Antwort gelesen wurde), `pagerDutyIncidentId`,
+`pagerDutyIncidentCreatedAtUtc`, `receivedAtUtc`, `providerMessageId`,
+`receiptPointRef`, `correlationId`, `verificationMethod` (`SIGNED_CALLBACK`/
 `AUTHENTICATED_READBACK`/`APPROVED_CHANNEL_ATTESTATION`/null), `verified`
-(boolean/null), `evidenceRef`. Ereigniszeit muss dem entsprechenden Top-Level-
-Timestamp entsprechen; eine Provider-Annahme genügt nicht.
+(boolean/null), `evidenceRef`. Providerantwort, PagerDuty-Incidenteingang und
+tatsächlicher externer Empfänger-Receipt sind getrennte Ereignisse. HTTP 202
+belegt weder `receivedAtUtc` noch Incident-ID/-Erstellzeit. Incident- und
+Empfangsbelege benötigen separate Readback-/Channel-Evidence.
 
 `humanResponse`: `actorRef`, `identityEvidenceRef`, `seenEvidenceRef`,
 `ackEvidenceRef`, `diagnosticActionCode`, `diagnosticEvidenceRef`,

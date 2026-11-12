@@ -82,15 +82,15 @@ und späterer Restore-Verifier. Alle verwenden UTC mit dokumentierter Clock-
 Unsicherheit; UTC-Offsets werden vor/nach dem Lauf und bei Auffälligkeiten
 erfasst. Die Messkette darf nicht ausschließlich auf dem ausfallenden Host liegen.
 
-| Aspekt                     | Zur Genehmigung vorgeschlagene Ausgestaltung                                                                                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Probe-/Samplingfrequenz    | Alle 5 s ein synthetischer bestätigter Probe-Commit zusätzlich zum genehmigten Lastprofil; unabhängige Persistenzabfrage alle 5 s                                                 |
-| Beobachtungsdauer          | Mindestens 60 min nach READY und mindestens 30 natürliche WAL-Zyklen; längere Bedingung gilt; getrennte Startup-Messung                                                           |
-| Lastprofile                | Genehmigter Normalbetrieb und genehmigte repräsentative Spitzenlast; Rate, Größe und Dauer vorab als Zahlen festhalten; ohne Profile kein GO                                      |
-| Zulässiges operatives Ziel | Vorschlag ≤300 s; noch nicht genehmigt und kein SLA                                                                                                                               |
-| Datenbasis                 | Alle Commit-Probes samt Fehlern/Timeouts; keine Auswahl nur erfolgreicher Zyklen; Minimum/Median/p95/Maximum und Stichprobenzahl ausweisen                                        |
-| Externe Verifikation       | Durch Sampler später beobachtete Bestätigung ist eine konservative Obergrenze; keine Abfragezeit als exakte physische Persistenzzeit behaupten                                    |
-| Retention                  | Vorschlag 90 Tage ab Abschluss für bereinigte Rohbelege/Manifeste/Review; Aufbewahrung offener Findings bis Reviewer-Freigabe; Betreiber muss Store, Zugriff und Frist genehmigen |
+| Aspekt                     | Zur Genehmigung vorgeschlagene Ausgestaltung                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Probe-/Samplingfrequenz    | Alle 5 s ein synthetischer bestätigter Probe-Commit zusätzlich zum genehmigten Lastprofil; unabhängige Persistenzabfrage alle 5 s              |
+| Beobachtungsdauer          | Mindestens 60 min nach READY und mindestens 30 natürliche WAL-Zyklen; längere Bedingung gilt; getrennte Startup-Messung                        |
+| Lastprofile                | Genehmigter Normalbetrieb und genehmigte repräsentative Spitzenlast; Rate, Größe und Dauer vorab als Zahlen festhalten; ohne Profile kein GO   |
+| Zulässiges operatives Ziel | Genehmigtes Drill-Testziel ≤300 s; kein Vertrags-/SLA-Ziel                                                                                     |
+| Datenbasis                 | Alle Commit-Probes samt Fehlern/Timeouts; keine Auswahl nur erfolgreicher Zyklen; Minimum/Median/p95/Maximum und Stichprobenzahl ausweisen     |
+| Externe Verifikation       | Durch Sampler später beobachtete Bestätigung ist eine konservative Obergrenze; keine Abfragezeit als exakte physische Persistenzzeit behaupten |
+| Retention                  | Betreiberziel: mindestens 90 Tage ab Abschluss für bereinigte Evidence; Store, Zugriff und Löschregel müssen noch genehmigt werden             |
 
 Zwei Größen werden getrennt berichtet:
 
@@ -164,9 +164,10 @@ restored. Zusätzlich first impairment→business restored berichten.
 **Primäre operative RTO = businessServiceRestoredAtUtc − genehmigter Startpunkt.**
 Incident closure kann später liegen und wird separat erfasst.
 
-Zielvorschlag normaler isolierter Recovery-Fall **≤4 h**. **≤8 h** für einen
-separaten kompromittierten-Host-Fall bleibt lediglich zur Freigabe vorgeschlagen;
-dieser Fall ist nicht Bestandteil des ersten STALE_PIPELINE-Drills. Keine
+Genehmigtes Drill-Testziel für den ersten isolierten Recovery-Fall **≤4 h**.
+**≤8 h** bleibt ausschließlich ein Vorschlag zur späteren Freigabe für einen
+separaten kompromittierten-Host-Fall; dieser Fall ist nicht Bestandteil des
+ersten STALE_PIPELINE-Drills. Keine
 Vertragszahl wird behauptet. Normalfall und Host-Loss müssten jeweils eigene
 genehmigte Run-IDs, Startbedingungen, Recovery-Quellen und Ergebnisse erhalten.
 

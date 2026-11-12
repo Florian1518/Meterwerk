@@ -2,8 +2,10 @@
 
 [Paket](README.md) · [Gates](APPROVALS-AND-GATES.md) · [Evidence](EVIDENCE-SCHEMA.md)
 
-Status: Verfahren vorbereitet, **Ausführung BLOCKED ON PROVIDER APPROVAL** und
-nachfolgender Adapter-/Observer-Implementierung. Kein Versandauftrag durch
+Status: Verfahren und isolierter PagerDuty Events API v2 Probe-Adapter
+vorbereitet; externer Probeversand **BLOCKED bis der Provider-Key sicher als
+GitHub Repository Secret bereitsteht**. Ein vollständiger repräsentativer
+Drill bleibt außerdem von Observer-/Service-/Rollenfreigaben abhängig. Kein Versandauftrag durch
 dieses Dokument. Genau ein Incident: **STALE_PIPELINE**, ohne Production,
 Kundendaten, Hardware, IONOS- oder Staging-Zugriff.
 
@@ -49,15 +51,20 @@ threshold` ist `firstObservableFailureAtUtc` die erste UTC-Millisekunde
    beobachtetes Alter, Source-Beleg und technischen FAILED-Zustand. Eine andere
    Klassifikation wird als Abweichung/Fehler geführt; kein passender Zustand
    wird nachträglich erfunden.
-6. Adapter schreibt Dispatch-Versuch, sendet sichere Payload an den genehmigten
-   externen Provider und erfasst Annahme separat. Der Provider muss die
+6. Der isolierte Adapter schreibt den Dispatch-Versuch vorab und sendet die
+   allowlist-basierte STALE_PIPELINE-Payload an PagerDuty Events API v2.
+   HTTP 202 wird nur als Providerannahme gewertet. Separat wird der echte
+   PagerDuty-Incident-/Notification-Readback als Empfangsbeleg erfasst. Der Provider muss die
    Nachricht an den realen Operator-Kanal leiten. Receiverquittung nach
    vorab definiertem Empfangspunkt mit Message-ID, Incident-ID und UTC erfassen.
    HTTP 2xx oder ein lokaler JSONL-Eintrag allein erfüllt dieses Gate nicht.
+   Die vorbereitete manuelle Probe ist kein vollständiger Drill. Secret-Name:
+   `PAGERDUTY_ROUTING_KEY`; nicht im Repository oder in Prozessargumenten ablegen.
 
 ## Menschliche On-call-Prozedur und Abschluss
 
-7. Operator erfasst den Zeitpunkt, an dem er die Nachricht tatsächlich sieht:
+7. Operator Florian1518 (oder ein vorab genehmigter realer Vertreter) erfasst
+   den Zeitpunkt, an dem er die Nachricht tatsächlich sieht:
    `operatorSeenAtUtc`. Wenn der Kanal kein verlässliches Read-Ereignis liefert,
    zeitnahe authentifizierte Selbstauskunft mit Beobachterreferenz verwenden;
    Messunsicherheit markieren. Nie aus Dispatch, Receipt oder ACK rückrechnen.
