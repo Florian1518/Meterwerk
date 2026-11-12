@@ -24,6 +24,7 @@ import {
   appendAudit,
   classifyObservation as classifyWatchdog,
   createNotification as makeNotification,
+  dispatchAndAudit,
   dispatchNotification as deliver,
   recordAcknowledgement,
 } from "../scripts/wal-watchdog.mjs";
@@ -192,8 +193,16 @@ test("notification payload is allowlisted and redacts credential-like context", 
     "context",
     "correlationId",
     "environment",
+    "eventAction",
+    "incidentKey",
+    "priority",
+    "severity",
     "timestamp",
   ]);
+  assert.equal(payload.eventAction, "trigger");
+  assert.equal(payload.incidentKey, payload.correlationId);
+  assert.equal(payload.severity, "critical");
+  assert.equal(payload.priority, "high");
   assert.equal(payload.context.includes("do-not-send"), false);
   assert.equal(payload.context.includes("also-secret"), false);
   assert.equal(payload.context.includes("person@example.invalid"), false);
@@ -202,6 +211,15 @@ test("notification payload is allowlisted and redacts credential-like context", 
   assert.throws(
     () => makeNotification({ ...payload, environment: "production" }),
     /NON_SYNTHETIC_ENVIRONMENT/,
+  );
+  assert.throws(
+    () => makeNotification({ ...payload, eventAction: "acknowledge" }),
+    /INVALID_EVENT_ACTION/,
+  );
+  assert.throws(
+    () =>
+      makeNotification({ ...payload, timestamp: "2026-11-12T10:00:00+01:00" }),
+    /INVALID_TIMESTAMP/,
   );
 });
 
@@ -222,6 +240,90 @@ test("acknowledgement rejects missing operator identity", () => {
       900000,
     ).status,
     "FAILED",
+  );
+});
+
+test("provider-neutral transport rejects failed responses without retrying", async () => {
+  const payload = makeNotification({
+    timestamp: new Date().toISOString(),
+    classification: "STALE_PIPELINE",
+    context: "isolated synthetic failure",
+    correlationId: "walwatch:retry-test",
+  });
+  let attempts = 0;
+  await assert.rejects(
+    deliver("http://127.0.0.1:1/alerts", payload, {
+      fetchImpl: async () => {
+        attempts += 1;
+        return new Response("unavailable", { status: 503 });
+      },
+    }),
+    /NOTIFICATION_DELIVERY_FAILED/,
+  );
+  assert.equal(
+    attempts,
+    1,
+    "the current provider-neutral route does not retry",
+  );
+  await assert.rejects(
+    deliver("http://127.0.0.1:1/alerts", payload, {
+      fetchImpl: async (_url, init) => {
+        await new Promise((_resolve, reject) => {
+          init.signal.addEventListener(
+            "abort",
+            () => reject(new Error("synthetic transport failure")),
+            { once: true },
+          );
+        });
+      },
+      timeoutMs: 5,
+    }),
+    /NOTIFICATION_TRANSPORT_FAILED/,
+  );
+});
+
+test("provider-neutral transport failure is appended to the existing audit and stays failed", async (t) => {
+  const auditPath = join(
+    mkdtempSync(join(tmpdir(), "meterwerk-alert-audit-")),
+    "audit.jsonl",
+  );
+  t.after(() => rmSync(dirname(auditPath), { recursive: true, force: true }));
+  let attempts = 0;
+  await assert.rejects(
+    dispatchAndAudit(
+      "http://receiver.invalid/alerts",
+      {
+        timestamp: new Date().toISOString(),
+        environment: "synthetic",
+        classification: "STALE_PIPELINE",
+        eventAction: "trigger",
+        incidentKey: "walwatch:audit-failure",
+        severity: "critical",
+        priority: "high",
+        context: "isolated synthetic failure",
+        correlationId: "walwatch:audit-failure",
+      },
+      auditPath,
+      {
+        fetchImpl: async () => {
+          attempts += 1;
+          return new Response("unavailable", { status: 503 });
+        },
+      },
+    ),
+    /NOTIFICATION_DELIVERY_FAILED/,
+  );
+  assert.equal(attempts, 1);
+  const entries = readFileSync(auditPath, "utf8")
+    .trim()
+    .split(/\r?\n/)
+    .map(JSON.parse);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].type, "NOTIFICATION_DELIVERY_FAILED");
+  assert.equal(entries[0].correlationId, "walwatch:audit-failure");
+  assert.equal(
+    entries.some((entry) => entry.type === "ALERT"),
+    false,
   );
 });
 
@@ -250,6 +352,19 @@ test("five synthetic incidents deliver notifications and recover without clearin
     rmSync(temp, { recursive: true, force: true });
   });
   const url = await receiverUrl();
+  const invalidPayload = makeNotification({
+    timestamp: new Date().toISOString(),
+    classification: "STALE_PIPELINE",
+    context: "isolated synthetic receiver schema rejection",
+    correlationId: "walwatch:invalid-schema",
+  });
+  invalidPayload.priority = "normal";
+  const rejected = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(invalidPayload),
+  });
+  assert.equal(rejected.status, 400);
   const cases = [
     ["WAL upload failure", "UPLOAD_OR_VERIFICATION_FAILURE"],
     ["stale pipeline", "STALE_PIPELINE"],
@@ -290,7 +405,7 @@ test("five synthetic incidents deliver notifications and recover without clearin
       context: `${name}: isolated synthetic condition detected`,
       correlationId: `walwatch:${expected}:synthetic-1`,
     });
-    const delivery = await deliver(url, payload);
+    const delivery = await dispatchAndAudit(url, payload, auditFile);
     const notificationLatencyMs =
       Date.parse(delivery.receiptAt) - Date.parse(delivery.dispatchAt);
     const incidentToNotificationMs =
@@ -302,7 +417,6 @@ test("five synthetic incidents deliver notifications and recover without clearin
       receiptAt: delivery.receiptAt,
     };
     history.push(event);
-    appendAudit(auditFile, event);
 
     const recoveryActionAt = new Date().toISOString();
     await delay(10);
@@ -323,6 +437,23 @@ test("five synthetic incidents deliver notifications and recover without clearin
       recoveryActionAt,
       healthyAgainAt,
     });
+    const resolvePayload = makeNotification({
+      timestamp: healthyAgainAt,
+      classification: observed.classification,
+      context: `${name}: isolated synthetic condition recovered`,
+      correlationId: payload.correlationId,
+      eventAction: "resolve",
+    });
+    const resolveDelivery = await dispatchAndAudit(
+      url,
+      resolvePayload,
+      auditFile,
+    );
+    assert.equal(resolvePayload.eventAction, "resolve");
+    assert.equal(resolvePayload.incidentKey, payload.incidentKey);
+    assert.equal(resolvePayload.severity, "info");
+    assert.equal(resolvePayload.priority, "normal");
+    assert.equal(resolveDelivery.receiverId, "synthetic-receiver");
     const persisted = readFileSync(auditFile, "utf8")
       .trim()
       .split(/\r?\n/)
@@ -379,7 +510,19 @@ test("five synthetic incidents deliver notifications and recover without clearin
     .trim()
     .split(/\r?\n/)
     .map((line) => JSON.parse(line));
-  assert.equal(received.length, cases.length);
+  assert.equal(received.length, cases.length * 2);
+  for (const incident of cases.map(([, classification]) => classification)) {
+    const correlated = received.filter(
+      (entry) => entry.classification === incident,
+    );
+    assert.deepEqual(
+      correlated.map((entry) => entry.eventAction),
+      ["trigger", "resolve"],
+    );
+    assert.equal(correlated[0].incidentKey, correlated[1].incidentKey);
+    assert.equal(correlated[0].priority, "high");
+    assert.equal(correlated[1].priority, "normal");
+  }
   assert.equal(evidence.length, cases.length);
   assert.equal(
     evidence.every((entry) => entry.alertHistoryPreserved && entry.failClosed),

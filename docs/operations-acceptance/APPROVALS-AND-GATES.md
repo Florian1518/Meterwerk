@@ -1,107 +1,59 @@
-# Freigaben, Zielvorschläge und Go/No-Go
+﻿# Freigaben, Zielvorschläge und Go/No-Go
 
 [Paket](README.md) · [Drill](ON-CALL-DRILL.md) · [Messplan](RPO-RTO-PLAN.md)
 
-**Aktuell NO-GO für externe Ausführung.** PagerDuty Events API v2 ist für
-Non-Production freigegeben; ein dedizierter PagerDuty-Service und dessen
-GitHub-Repository-Secret `PAGERDUTY_ROUTING_KEY` sind noch nicht bereitgestellt.
-Übrige Rollen-, Scope- und Implementierungsfreigaben bleiben erforderlich.
-Die geschlossene technische Abnahme bleibt unverändert.
+Der automatisierte Core-Alerting-Test ist **PASSED** und benötigt weder einen PagerDuty-Account noch einen externen Credential. Externe Freigaben gelten nur für einen repräsentativen Menschen-/On-call-Drill oder für RPO/RTO-Messläufe. Die abgeschlossene Phase-3 Technical Acceptance bleibt unverändert.
 
-## Freigabematrix
+## Freigaben nach Scope
 
-Jede Entscheidung benötigt benannte Person, UTC-Datum, unveränderliche
-Freigabereferenz und den genau genehmigten Plan-/Kandidatenstand. Alle Felder
-sind derzeit offen; Rollen sind Vorschläge, keine behauptete Beauftragung.
+| ID  | Entscheidung / benötigte Angaben                                                                        | Status                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| A1  | Provider-/Kanal-/Service- und Receipt-Semantik für den menschlichen External Drill                      | PENDING; PagerDuty optional, kein Anbieter vorgegeben                                          |
+| A2  | Realer Operator/Backup, Versandauftrag, Bereitschaftsbedingungen, Abbruchkontakt                        | PENDING; nicht für Core-Test erforderlich                                                      |
+| A3  | Falls externer Kanal gewählt: sichere Credential-Referenz, Berechtigungen, Callback-/Readback-Verfahren | PENDING nur für gewählten externen Provider; kein Credential für Core-Test                     |
+| A4  | Isolierter Heartbeat/Observer, Zeitsynchronisation, SHAs und Zeitfenster des menschlichen Drills        | PENDING                                                                                        |
+| A5  | Drillziele, Fehlergrenzen, Rollen und Evidence-Aufbewahrung                                             | RPO ≤300 s / RTO ≤4 h Testziele freigegeben; menschlicher Response- und übrige Teilziele offen |
+| A6  | RPO/RTO-Quelle, Recovery-Ziel, Profil/Last, externe Persistenzquelle und Berechtigung                   | PENDING; IAM-/Staging-Blocker gelten weiter                                                    |
+| A7  | Service-Abhängigkeiten, Operational-RTO-Start und Geschäftsvalidierung                                  | PENDING                                                                                        |
+| A8  | Evidence-Store, Zugriffsrollen, mindestens 90 Tage Retention, Reviewer                                  | PENDING; Retentionziel gilt, Store/Freigabe offen                                              |
+| A9  | Run-spezifische Review und Ausführungsfreigabe                                                          | PENDING für künftige menschliche/RPO/RTO-Runs; Core-Test automatisiert                         |
 
-| ID  | Entscheidung / benötigte Angaben                                                                                                         | Vorgeschlagener Entscheider                  | Aktuell                                                                          |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
-| A1  | Provider, Region/Plan, dedizierter Non-Production-Service und Kanal; Receipt-Semantik, authentifizierte ACK-/Read-Evidence               | Operations Owner / Provider Owner            | PagerDuty Events API v2 / Non-Production approved; service and route PENDING     |
-| A2  | Expliziter Versandauftrag: Primary/Backup-Empfängerreferenzen, erlaubte Eskalation, Endgeräte, Abbruchkontakt                            | Operations Owner und teilnehmende Operatoren | PENDING                                                                          |
-| A3  | Sicherer Credential-Scope und Provisionierungsverantwortlicher, Allowlist, Callback-/Readback-Verfahren, Berechtigungen                  | Security / Provider Owner                    | PENDING; Repository Secret `PAGERDUTY_ROUTING_KEY` required; no secret read      |
-| A4  | Isolierte Quelle/Heartbeat, Observer-Host, Zeitsynchronisation, Plan-/Adapter-/Deployment-SHAs, Start-/Endfenster                        | Platform Operator / Drill Lead               | PENDING                                                                          |
-| A5  | Ziele unten, Fehlergrenzen, Rollentrennung und realistische On-call-Bedingungen                                                          | Operations Owner                             | RPO ≤300 s and RTO ≤4 h approved as drill test targets only; other gates PENDING |
-| A6  | RPO/RTO-Quelle und frisches Ziel, externer Speicher/Principal, Datengröße/Lastprofil, Schlüsselzugriffsverfahren und Restoreberechtigung | Daten-/Platform Owner                        | PENDING; IAM/Staging-Blocker bleiben bindend                                     |
-| A7  | Scope aller Serviceabhängigkeiten, Incident-Startpunkt, Geschäftsablauf und Stabilitätskriterium                                         | Service Owner                                | PENDING                                                                          |
-| A8  | Evidence-Store, Zugriffsrollen, Retention/Löschfreigabe, redigierte Providerbelege, unabhängiger Reviewer                                | Security / Evidence Owner                    | PENDING                                                                          |
-| A9  | Separater Implementierungs-/Testauftrag, bestandene Adapter-/Observer-Prüfung, danach konkrete einmalige Ausführungsfreigabe             | Engineering Reviewer / Drill Lead            | PENDING                                                                          |
+IAM Least Privilege bleibt **BLOCKED pending real IONOS ContractUserId**. Staging Recovery bleibt **BLOCKED pending approved source/principal**. Kein Workaround oder Zugriffsumfang wird durch diese Alerting-Abnahme erweitert.
 
-Eine Providerfreigabe allein ist kein GO. Kein Operator muss Credentials in
-Git/Chat offenlegen; erforderlich ist die nicht geheime Referenz auf die
-genehmigte sichere Bereitstellung. Bestehende IONOS-Admin-Zugänge werden nicht
-ersatzweise benutzt. IAM Least Privilege bleibt **BLOCKED pending real IONOS
-ContractUserId**, Staging Recovery **BLOCKED pending approved source/principal**.
+Für den automatisierten Core-Pfad ist der lokale HTTP-Receiver eine explizite Testsenke; daher sind Providerkonto, Credential, externe Zustellung und A1–A9 keine Gates. Für menschlichen On-call sind A1–A5, A8–A9 nötig. RPO/RTO benötigen A6–A9 und eine autorisierte, repräsentative Testumgebung. IAM und Staging dürfen nicht umgangen werden.
 
-Freigaben sind scopegebunden: Der erste reine Heartbeat-/On-call-Drill benötigt
-A1–A5 sowie A8–A9, aber weder IONOS noch Staging. Die getrennten IAM-/Staging-
-Blocker werden deshalb nicht künstlich zu Voraussetzungen dieses Drills.
-A6–A7 sind für operative RPO/RTO-Läufe zusätzlich erforderlich; A1–A3 dort nur,
-wenn der genehmigte Messscope auch externe Benachrichtigung enthält. Nicht
-anwendbare Freigaben ausdrücklich mit Scopebegründung im Review ausschließen;
-keine fehlende erforderliche Freigabe durch Nichtanwendbarkeit ersetzen.
+## Zielwerte
 
-## Zielvorschläge und genehmigte Testziele
+| ID  | Metrik / Parameter                        | Wert                        | Geltung                                                                                  |
+| --- | ----------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------- |
+| T1  | Separater Observer-Poll / stale threshold | 60 s / 900 s vorgeschlagen  | Nicht Bestandteil des bestehenden Watchdog-Schedules; vor menschlichem Drill freizugeben |
+| T2  | First observable failure → detection      | ≤120 s vorgeschlagen        | Kein akzeptiertes On-call-Ziel                                                           |
+| T3  | Detection → external receipt              | ≤120 s vorgeschlagen        | Bis verifiziertem externen Receipt, kein HTTP-Annahmeziel                                |
+| T4  | Receipt → echte Human ACK                 | ≤300 s vorgeschlagen        | Realer Bereitschaftslauf erforderlich                                                    |
+| T5  | ACK → recovery start                      | ≤300 s vorgeschlagen        | Menschlicher Drill                                                                       |
+| T6  | Recovery start → heartbeat healthy        | ≤180 s vorgeschlagen        | Zwei frische Beobachtungen; kein Service-RTO                                             |
+| T7  | Operational RPO Testziel                  | ≤300 s freigegeben          | Testziel, kein Vertrags-/SLA-Ziel                                                        |
+| T8  | Operational RTO Testziel                  | ≤4 h freigegeben            | Testziel, kein Vertrags-/SLA-Ziel                                                        |
+| T9  | RTO kompromittierter Host                 | ≤8 h vorgeschlagen          | Separater Scope, keine Freigabe behauptet                                                |
+| T10 | Clock uncertainty / stability             | ≤1 s / 5 min vorgeschlagen  | Run-spezifische Genehmigung offen                                                        |
+| T11 | Evidence retention                        | mindestens 90 Tage als Ziel | Store/Zugriffs- und Löschfreigabe offen                                                  |
 
-| ID  | Metrik / Parameter                       | Vorschlag                                          | Bedeutung                                                                                                |
-| --- | ---------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| T1  | Stale-Schwelle / separater Observer-Poll | 900 s / 60 s                                       | Nur neue isolierte Übung; existierenden Cron nicht ändern                                                |
-| T2  | First observable failure → detection     | ≤120 s                                             | Eigenständige Poll-Ausführung belegen, Scheduling-Lücken mitzählen                                       |
-| T3  | Detection → external receipt             | ≤120 s                                             | Bis zum genehmigten Empfangspunkt, nicht bloß API-Annahme                                                |
-| T4  | External receipt → echte Human ACK       | ≤300 s                                             | Tatsächliche menschliche Reaktion unter genehmigter Besetzung                                            |
-| T5  | ACK → recovery start                     | ≤300 s                                             | Diagnosezeit eingeschlossen; keine Auto-Reparatur vor ACK im ersten Drill                                |
-| T6  | Recovery start → heartbeat healthy       | ≤180 s                                             | Zwei frische Polls; kein Meterwerk-Service-RTO                                                           |
-| T7  | Operational RPO Testziel                 | ≤300 s, vom Betreiber für den Drill freigegeben    | Nur Testziel; repräsentatives Profil und unabhängige Persistenz-/Restore-Evidence erforderlich; kein SLA |
-| T8  | Operational RTO Testziel                 | ≤4 h, vom Betreiber für den Drill freigegeben      | Nur Testziel; Incident-Referenz bis vollständiger Geschäftsdienst; kein SLA                              |
-| T9  | Operational RTO kompromittierter Host    | ≤8 h                                               | Separater späterer Scope, nicht erste On-call-Übung                                                      |
-| T10 | Zeitunsicherheit / Stabilitätsfenster    | ≤1 s pro Zeitquelle; 5 min stabil, Probe alle 30 s | Bei fehlender Clock-Evidence keine belastbare Timing-Abnahme                                             |
-| T11 | Evidence-Retention                       | mindestens 90 Tage ab Abschluss, Betreiberziel     | Storezugriff und konkrete Löschregel weiterhin freizugeben                                               |
+Vertragliche RPO/RTO-Zahlen sind **NOT PROVIDED** und werden nicht aus diesen Testzielen abgeleitet.
 
-Incident→Detection, Incident→ACK und Incident→Healthy werden immer vollständig
-gemessen, auch wenn ihre Einzelziele erst der Owner bestimmt. Die erste
-Stale-Wartezeit gehört dazu. Die Summe vorgeschlagener Teilbudgets ist kein
-automatisch vereinbartes End-to-End-SLA. Der tägliche Full-Backup-Fallback von
-bis zu 24 h ist eine historische Zielannahme, kein akzeptierter Ersatz für T7;
-Nutzung müsste separat genehmigt und als degradierter Scope berichtet werden.
-Für vertragliche SLA-Ziele steht ausdrücklich **NOT PROVIDED**.
+## Acceptance-Gates
 
-## Prüfgates
+| Gate                             | Nachweis                                                                                                               | Status/Ausgang                                                            |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| G0 Core Scope                    | Synthetic-only Fixture, dedizierter Receiver, kein externes Ziel                                                       | In automatisiertem Test erfüllt                                           |
+| G1 Core Isolation                | Fehler-Injektion nur in synthetischem Test; vorhandener Watchdog-/Receiverpfad                                         | In automatisiertem Test erfüllt                                           |
+| G2 Payload Safety                | Geschlossenes Payload, klassifizierter Zustand, UTC, Incident-Key, Severity/Priority, Redaction                        | In automatisiertem Test erfüllt                                           |
+| N1 Core Dispatch/Receipt         | Trigger und Resolve werden über HTTP zugestellt und korreliertes Receiver-Receipt geprüft                              | PASSED                                                                    |
+| N1-F Transportfehler             | HTTP failure/timeout schlägt geschlossen fehl und wird als `NOTIFICATION_DELIVERY_FAILED` auditiert; kein ALERT-Erfolg | PASSED; aktueller Pfad unternimmt genau einen Versuch, keine Retry-Policy |
+| N2 Providerneutral human receipt | Reale externe Route und menschlicher Empfang                                                                           | PENDING; nicht nötig für Core Alerting PASS                               |
+| N3 Correlation                   | Derselbe Incident-/Dedup-Key durch Trigger und Resolve; Environment/Classification stimmen                             | In automatisiertem Test erfüllt                                           |
+| H1–H4 Human Response             | Authentifizierter Mensch, Seen/ACK, Diagnose, Recovery; ACK löscht Health nicht                                        | PENDING bis echter Drill                                                  |
+| P1 Operational RPO               | Repräsentative Bedingungen, vorab freigegebenes Testziel und unabhängig prüfbare Evidence                              | PENDING bis Messlauf                                                      |
+| R1 Operational RTO               | Genehmigter Startpunkt bis vollständige Service-/App-/Business-Readiness                                               | PENDING bis Messlauf                                                      |
+| C1 Review                        | Vollständige Evidence, Fehlerhistorie und unabhängiger Review je späterem Run                                          | PENDING je Run                                                            |
 
-| Gate                              | Erforderlicher Nachweis                                                                                                            | No-Go / Ergebnis bei fehlendem Nachweis                         |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| G0 Scope und Autorisierung        | Für den konkreten Run erforderliche A1–A9 bestätigt (siehe Scopebindung oben); kein gesperrter Bereich; Plan-/Kandidat-SHA fixiert | BLOCKED; nicht starten                                          |
-| G1 Implementierung und Isolation  | Separater Observer/Adapter geprüft; Injection beeinträchtigt nur Test-Heartbeat; kein Loopback als externer Receipt                | BLOCKED; nicht starten                                          |
-| G2 Sichere Payload                | Allowlist, Klassifikation, ID, UTC, Environment, Diagnostik ohne Secrets/Kundendaten; Offline-Negativtests bestanden               | FAILED/ABORT bei Datenrisiko; keine Nachricht senden            |
-| N1 Dispatch                       | Audit vor Versuch plus echte Provider-Annahme mit Message-/Request-ID                                                              | FAILED oder INCONCLUSIVE; 2xx allein reicht nicht für N2        |
-| N2 Externer Receipt               | Provider-/Kanalbeleg am genehmigten externen Empfangspunkt, UTC und korrelierte Message-ID                                         | DELIVERY_UNCONFIRMED; keine externe Abnahme                     |
-| N3 Klassifikation und Korrelation | STALE_PIPELINE, durchgehend identische Incident-/Correlation-ID, richtige Umgebung                                                 | FAILED bei falscher Zuordnung                                   |
-| H1 Realer Mensch                  | Identifizierter Primary/Backup bestätigt selbst; Seen separat belegt, keine automatische ACK                                       | INCONCLUSIVE/FAILED; Servicekonto zählt nicht                   |
-| H2 Auditable ACK                  | UTC, Actorreferenz, authentifizierter Beleg; nachvollziehbare Append-Historie                                                      | Keine Human-Abnahme                                             |
-| H3 Health-Trennung                | FAILED nach ACK belegt; Healthy erst nach Reparatur und zwei unabhängigen frischen Beobachtungen                                   | FAILED bei ACK-bedingtem Clear                                  |
-| H4 Gemessene Reaktion             | Alle Pflichtzeitpunkte, Diagnose/Aktion und sieben Hauptmetriken; genehmigte Ziele erfüllt                                         | FAILED bei Überschreitung, INCONCLUSIVE bei fehlender Zeitbasis |
-| P1 Operational RPO                | Repräsentative Bedingungen genehmigt; vorab genehmigtes Ziel; Commit-/Kontinuitäts-/Offsite-/Restore-Frontier unabhängig prüfbar   | PENDING/BLOCKED ohne Run; FAILED bei Zielverfehlung             |
-| R1 Operational RTO                | Genehmigte Incident-Referenz; kompletter Service-/App-/Geschäftsablauf inkl. Operator und Stabilitätsfenster; Ziel erfüllt         | Keine Abnahme allein wegen DB- oder App-Ready                   |
-| C1 Auditabschluss                 | Vollständige Fehl-/Attempt-Historie, Hashmanifest, unabhängige Neuberechnung, Reviewentscheidung und Findings                      | Nicht geschlossen; keine zusammenfassende PASS-Behauptung       |
-
-Notification kann getrennt bestanden sein, während Human Response oder RPO/RTO
-offen bleiben. PASS wird nur für das jeweilige tatsächlich ausgeführte und
-genehmigte Gate vergeben. Ein nicht gestarteter Run ist `NOT_EXECUTED`, fehlende
-Freigabe `BLOCKED`, unzureichende Evidence `INCONCLUSIVE`. Ein vollständig
-belegter Zielverstoß ist `FAILED` und darf nicht als „nur unklar“ abgeschwächt
-werden. Fehlhistorie und begründete Ausnahmen bleiben sichtbar.
-
-## Verbleibende Betreiberfreigaben vor Ausführung
-
-- PagerDuty Non-Production-Service, Routing-/Empfängerregeln und konkret
-  nachweisbarer externer Receipt: **offen**.
-- Primary, Backup, Lead, Reviewer, genehmigter Abbruchkontakt: **offen**.
-- Sicherer Credential-Provisionierungsowner und nicht geheime Referenz: **offen**.
-- Isolierte Source/Observer/Ziel, Last-/Service-Scope, UTC-Fenster: **offen**.
-- T1–T11 angenommen oder konkret geändert; Vertrags-SLA separat: **offen**.
-- Evidence-Store/Retention, A1–A9-Referenzen, separater Implementierungsauftrag:
-  **offen**.
-
-Nächster Schritt für eine einzelne Providerprobe ist den dedizierten PagerDuty-
-Service anzulegen und den Integration Key als GitHub Secret bereitzustellen;
-danach wird die bereits vorbereitete manuelle Probe gesondert ausgelöst.
-Dies ist noch kein vollständiger Drill. RPO/RTO-Drills benötigen ihre eigene
-Umgebungs-/Restore-Autorisierung und dürfen IAM/Staging-Blocker nicht umgehen.
+Core Alerting kann PASS sein, während externe menschliche Reaktion sowie RPO/RTO offen bleiben. PagerDuty Provider Validation wird separat als `NOT PERFORMED` geführt und ist kein Core-Gate. Ein belegter Fehler bleibt FAILED; nicht ausgeführte/fehlende externe Evidence wird nicht als bestanden behauptet.

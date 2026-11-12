@@ -75,15 +75,16 @@ kein exakter Seen-Zeitpunkt. Capture-Zeit und Ereigniszeit nicht verwechseln.
 wenn nicht belegt. `notificationDispatchedAtUtc` ist der erste reale Versuch;
 späterer Erfolg löscht keinen früheren Timeout.
 
-`externalReceipt`: `providerResponseReceivedAtUtc` (lokale Zeit, zu der die
-Events-API-v2-Antwort gelesen wurde), `pagerDutyIncidentId`,
-`pagerDutyIncidentCreatedAtUtc`, `receivedAtUtc`, `providerMessageId`,
+`externalReceipt`: `providerResponseReceivedAtUtc` (provider-spezifisch,
+optional), `pagerDutyIncidentId` und `pagerDutyIncidentCreatedAtUtc`
+(PagerDuty-spezifisch, optional), `receivedAtUtc`, `providerMessageId`,
 `receiptPointRef`, `correlationId`, `verificationMethod` (`SIGNED_CALLBACK`/
 `AUTHENTICATED_READBACK`/`APPROVED_CHANNEL_ATTESTATION`/null), `verified`
-(boolean/null), `evidenceRef`. Providerantwort, PagerDuty-Incidenteingang und
-tatsächlicher externer Empfänger-Receipt sind getrennte Ereignisse. HTTP 202
-belegt weder `receivedAtUtc` noch Incident-ID/-Erstellzeit. Incident- und
-Empfangsbelege benötigen separate Readback-/Channel-Evidence.
+(boolean/null), `evidenceRef`. Felder für einen tatsächlich gewählten externen
+Provider sind optional und dürfen für den Core-Test null bleiben. Eine lokale
+synthetische Receiverquittung ist kein externer Empfänger-Receipt. Provider-
+Annahme, Incident-Eingang und menschlicher Receipt sind getrennte Ereignisse;
+HTTP 202 allein belegt keine Operatorzustellung.
 
 `humanResponse`: `actorRef`, `identityEvidenceRef`, `seenEvidenceRef`,
 `ackEvidenceRef`, `diagnosticActionCode`, `diagnosticEvidenceRef`,

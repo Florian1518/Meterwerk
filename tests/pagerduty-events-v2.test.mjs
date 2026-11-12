@@ -12,6 +12,8 @@ import {
 import { runProviderProbe } from "../scripts/pagerduty-provider-probe.mjs";
 import { readFileSync as readText } from "node:fs";
 
+// Offline adapter contract tests only: mocked HTTP, no provider credentials and
+// no PagerDuty network request. Real-provider validation is optional.
 const routingKey = "a".repeat(32);
 const incidentId = "drill:stale-pipeline:fixture-001";
 const envelope = {

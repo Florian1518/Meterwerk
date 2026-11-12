@@ -79,18 +79,30 @@ export function createNotification({
   classification,
   context,
   correlationId,
+  eventAction = "trigger",
 }) {
   if (environment !== "synthetic") throw new Error("NON_SYNTHETIC_ENVIRONMENT");
   if (!classifications.has(classification))
     throw new Error("INVALID_CLASSIFICATION");
   if (!/^[A-Za-z0-9._:-]{1,120}$/.test(correlationId ?? ""))
     throw new Error("INVALID_CORRELATION_ID");
-  if (!Number.isFinite(Date.parse(timestamp)))
+  if (
+    typeof timestamp !== "string" ||
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(timestamp) ||
+    !Number.isFinite(Date.parse(timestamp)) ||
+    new Date(timestamp).toISOString() !== timestamp
+  )
     throw new Error("INVALID_TIMESTAMP");
+  if (!new Set(["trigger", "resolve"]).has(eventAction))
+    throw new Error("INVALID_EVENT_ACTION");
   return {
     timestamp,
     environment,
     classification,
+    eventAction,
+    incidentKey: correlationId,
+    severity: eventAction === "trigger" ? "critical" : "info",
+    priority: eventAction === "trigger" ? "high" : "normal",
     context: safeContext(context),
     correlationId,
   };
@@ -107,12 +119,17 @@ export async function dispatchNotification(url, payload, options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 3000;
   const dispatchAt = new Date().toISOString();
-  const response = await fetchImpl(target, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  let response;
+  try {
+    response = await fetchImpl(target, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw new Error("NOTIFICATION_TRANSPORT_FAILED");
+  }
   if (!response.ok) throw new Error("NOTIFICATION_DELIVERY_FAILED");
   let receipt;
   try {
@@ -123,6 +140,8 @@ export async function dispatchNotification(url, payload, options = {}) {
   if (
     receipt.accepted !== true ||
     receipt.correlationId !== payload.correlationId ||
+    receipt.incidentKey !== payload.incidentKey ||
+    receipt.eventAction !== payload.eventAction ||
     !Number.isFinite(Date.parse(receipt.receivedAt))
   )
     throw new Error("NOTIFICATION_RECEIPT_INVALID");
@@ -136,6 +155,29 @@ export async function dispatchNotification(url, payload, options = {}) {
 export function appendAudit(path, record) {
   mkdirSync(dirname(path), { recursive: true });
   appendFileSync(path, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+}
+
+export async function dispatchAndAudit(url, payload, auditPath, options = {}) {
+  try {
+    const delivery = await dispatchNotification(url, payload, options);
+    appendAudit(auditPath, { type: "ALERT", ...payload, ...delivery });
+    return delivery;
+  } catch (error) {
+    const allowedCodes = new Set([
+      "NOTIFICATION_DELIVERY_FAILED",
+      "NOTIFICATION_RECEIPT_INVALID",
+      "NOTIFICATION_TRANSPORT_FAILED",
+    ]);
+    appendAudit(auditPath, {
+      type: "NOTIFICATION_DELIVERY_FAILED",
+      ...payload,
+      failureObservedAt: new Date().toISOString(),
+      code: allowedCodes.has(error?.message)
+        ? error.message
+        : "NOTIFICATION_DELIVERY_FAILED",
+    });
+    throw new Error("NOTIFICATION_DELIVERY_FAILED");
+  }
 }
 
 export function recordAcknowledgement(path, { incidentId, actor, timestamp }) {
@@ -220,19 +262,8 @@ async function main() {
       context: `Offsite workflow status=${observation.sourceRunStatus ?? "unavailable"}; conclusion=${observation.sourceConclusion ?? "unavailable"}; updated=${observation.sourceUpdatedAt ?? "unavailable"}`,
       correlationId,
     });
-    try {
-      const delivery = await dispatchNotification(url, payload);
-      appendAudit(audit, { type: "ALERT", ...payload, ...delivery });
-      console.log(JSON.stringify({ ...state, notification: delivery }));
-    } catch (error) {
-      appendAudit(audit, {
-        type: "NOTIFICATION_DELIVERY_FAILED",
-        ...payload,
-        dispatchAttemptAt: new Date().toISOString(),
-        code: "NOTIFICATION_DELIVERY_FAILED",
-      });
-      throw error;
-    }
+    const delivery = await dispatchAndAudit(url, payload, audit);
+    console.log(JSON.stringify({ ...state, notification: delivery }));
     return;
   }
   console.log(JSON.stringify(state));
