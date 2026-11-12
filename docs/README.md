@@ -1,5 +1,7 @@
 # Meterwerk-Dokumentation
 
+- [Operatives Non-Production-Abnahmepaket](operations-acceptance/README.md) – externer On-call-Drill, RPO/RTO-Messpläne und Freigabegates; noch nicht ausgeführt.
+
 - [Verbindliche Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md) – technische Abnahme, operative Restpunkte, externe Blocker und historische Evidence.
 
 - [README](../README.md) – Einstieg und Schnellstart

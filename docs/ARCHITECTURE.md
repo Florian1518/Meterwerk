@@ -1,6 +1,10 @@
 # Architektur und Anforderungen
 
-Der aktuelle technische Recovery-/Watchdog-Abnahmestand und die Grenzen der Integration sind in der [Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md) festgehalten. Diese Dokumentationskonsolidierung trifft keine neue Architekturentscheidung und integriert keine Runtime aus den Evidence-Branches.
+## Vorgeschlagener operativer Notification-Pfad
+
+Das [operative Abnahmepaket](operations-acceptance/README.md) beschreibt einen separat zu genehmigenden Non-Production-Observer und Provider-Adapter mit externem Receipt und authentifizierter menschlicher ACK. Dies ist ein Entwurf zur Freigabe, keine bereits getroffene Provider-/Deploymententscheidung. Bestehende Watchdog-/Mail-Runtime und akzeptierte technische Evidence bleiben unverändert.
+
+Der aktuelle technische Recovery-/Watchdog-Abnahmestand und die Grenzen der Integration sind in der [Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md) festgehalten. Die vorgeschlagene Operations-Architektur bleibt getrennt von der akzeptierten technischen Implementierung und wurde nicht in Runtime aus den Evidence-Branches integriert.
 
 ## Release Supply Chain (Phase 2)
 
