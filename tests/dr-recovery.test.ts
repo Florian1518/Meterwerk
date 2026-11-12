@@ -1,4 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+const dbAccess = vi.hoisted(() => ({ accesses: [] as string[] }));
+vi.mock("../src/server/db", () => ({
+  db: new Proxy(
+    {},
+    {
+      get(_target, property) {
+        dbAccess.accesses.push(String(property));
+        throw new Error("Database access is forbidden in DR unit tests");
+      },
+    },
+  ),
+}));
 import { AccessError } from "@/server/policy";
 import {
   assertDrillEnvironment,
@@ -9,6 +21,11 @@ import {
 } from "@/server/disaster-recovery";
 
 describe("DR recovery regression", () => {
+  it("runs without DATABASE_URL or database operations", () => {
+    expect(process.env.DATABASE_URL).toBeUndefined();
+    expect(dbAccess.accesses).toEqual([]);
+  });
+
   it("covers all required failure scenarios", () => {
     expect(failureScenarioCatalog).toEqual(
       expect.arrayContaining([

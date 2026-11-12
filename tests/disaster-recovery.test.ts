@@ -1,4 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+const dbAccess = vi.hoisted(() => ({ accesses: [] as string[] }));
+vi.mock("../src/server/db", () => ({
+  db: new Proxy(
+    {},
+    {
+      get(_target, property) {
+        dbAccess.accesses.push(String(property));
+        throw new Error("Database access is forbidden in DR unit tests");
+      },
+    },
+  ),
+}));
 import {
   assertBackupEnvironment,
   assertRestoreDatabase,
@@ -11,6 +23,11 @@ import {
   assertPitrTarget,
 } from "@/server/disaster-recovery";
 describe("disaster recovery guards", () => {
+  it("runs without DATABASE_URL or database operations", () => {
+    expect(process.env.DATABASE_URL).toBeUndefined();
+    expect(dbAccess.accesses).toEqual([]);
+  });
+
   it("allows only isolated restore targets", () => {
     expect(assertRestoreDatabase("meterwerk_restore_test_01")).toBe(
       "meterwerk_restore_test_01",

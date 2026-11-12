@@ -14,6 +14,7 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "test": "vitest run",
     "db:generate": "prisma generate",
+    "db:generate:offline-test": "prisma generate --config prisma.codegen.config.ts",
     "db:migrate": "node scripts/verify-migration-baseline.mjs && prisma migrate deploy",
     "migration:check": "node scripts/check-migrations.mjs",
     "sbom": "node scripts/generate-sbom.mjs",
