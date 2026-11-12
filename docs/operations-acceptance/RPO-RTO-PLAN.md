@@ -1,5 +1,7 @@
 # Operational RPO/RTO Measurement Plan
 
+Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMENT.md). Nachweisklassifizierung: [Evidence Index](EVIDENCE-INDEX.md).
+
 Status: **READY FOR APPROVAL**. [Freigaben und Zielvorschläge](APPROVALS-AND-GATES.md)
 sind vor jeder späteren Ausführung erforderlich. Operational/SLA Acceptance
 bleibt **PENDING**. Der STALE_PIPELINE-On-call-Drill allein misst keinen
@@ -49,6 +51,16 @@ Nutzung des bestehenden IONOS-Admin-Kontexts oder der existierenden Testobjekte.
 Hängt das gewählte Ziel von ungeklärtem ContractUserId/IAM oder einer nicht
 freigegebenen Staging-Quelle ab, bleibt diese Ausführung blockiert. Kein lokaler
 Ersatz wird als gleichwertiges externes Betriebsziel akzeptiert.
+
+## Full Backup und WAL-Scope getrennt genehmigen
+
+Das [Staging-Runbook](STAGING-RECOVERY-RUNBOOK.md) erlaubt ohne belegte
+Base-/WAL-Kette nur Full Backup. Das dortige 24-h-Planungsziel ist kein Nachweis
+für das 300-s-Testziel. Vorab muss die Quelle einen geeigneten Recovery Point
+liefern. Ein einzelner Full Restore misst Verlusthorizont und Service-RTO;
+WAL-Protection-Lag, kontinuierliche Abdeckung und Startup benötigen zusätzlich
+die nachfolgende genehmigte WAL-Messung. Fehlende WAL-Evidence bleibt offen und
+wird nicht aufgrund eines Full-Restore-Erfolgs auf PASSED gesetzt.
 
 ## Operational RPO: Bezugspunkte und Messverfahren
 

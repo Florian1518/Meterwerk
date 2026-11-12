@@ -1,8 +1,10 @@
 ﻿# Freigaben, Zielvorschläge und Go/No-Go
 
+Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMENT.md). Nachweisklassifizierung: [Evidence Index](EVIDENCE-INDEX.md).
+
 [Paket](README.md) · [Drill](ON-CALL-DRILL.md) · [Messplan](RPO-RTO-PLAN.md)
 
-Der automatisierte Core-Alerting-Test ist **PASSED** und benötigt weder einen PagerDuty-Account noch einen externen Credential. Externe Freigaben gelten nur für einen repräsentativen Menschen-/On-call-Drill oder für RPO/RTO-Messläufe. Die abgeschlossene Phase-3 Technical Acceptance bleibt unverändert.
+Der automatisierte Core-Alerting-Test ist **PASSED** und benötigt weder einen PagerDuty-Account noch einen externen Credential. Externe Freigaben gelten für IAM-/Principal-Validierung, reale Recovery/RPO/RTO und den repräsentativen Menschen-/On-call-Drill. Die folgenden Gates konkretisieren die zentrale Restpunktliste. Die abgeschlossene Phase-3 Technical Acceptance bleibt unverändert.
 
 ## Freigaben nach Scope
 

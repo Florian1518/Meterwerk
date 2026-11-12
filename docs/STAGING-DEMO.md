@@ -1,5 +1,7 @@
 # Staging und Demo
 
+Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
 Meterwerk unterscheidet `development`, `test`, `staging`, `demo` und `production`. `METERWERK_ENV` ist die maßgebliche Kennzeichnung; Build-Version, Commit und Build-Zeitpunkt liefert `/api/system/build-info`. DEMO und STAGING werden sichtbar markiert, Production erhält keine Demo-Kennzeichnung.
 
 `compose.staging.yaml` nutzt eigene PostgreSQL-, MQTT- und Object-Storage-Ressourcen sowie ein internes Netzwerk. Staging benötigt eigene Domains, API-/Webhook-Secrets, Mail-/Push-Testziele, Queues und Backup-Storage. Offensichtliche Produktions-Endpunkte werden durch Guards abgelehnt.

@@ -1,5 +1,7 @@
 # Recovery Runbook
 
+Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
 Aktueller Phase-3-Status: [verbindliche Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md). Synthetische technische Nachweise und historische Messungen sind getrennt von ausstehender operativer/SLA-Abnahme zu lesen. Dieses Verfahren erteilt keine Infrastruktur- oder Betriebsfreigabe.
 
 Für alle Fälle gilt: erkennen → eindämmen → Backup auswählen → isoliertes

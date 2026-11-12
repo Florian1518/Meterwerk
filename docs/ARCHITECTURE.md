@@ -1,5 +1,7 @@
 # Architektur und Anforderungen
 
+Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
 ## Vorgeschlagener operativer Notification-Pfad
 
 Das [operative Abnahmepaket](operations-acceptance/README.md) beschreibt einen separat zu genehmigenden Non-Production-Observer und Provider-Adapter mit externem Receipt und authentifizierter menschlicher ACK. Dies ist ein Entwurf zur Freigabe, keine bereits getroffene Provider-/Deploymententscheidung. Bestehende Watchdog-/Mail-Runtime und akzeptierte technische Evidence bleiben unverändert.

@@ -1,5 +1,7 @@
 # Staging Recovery Preparation and Runbook
 
+Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMENT.md). Nachweisklassifizierung: [Evidence Index](EVIDENCE-INDEX.md).
+
 **Preparation:** `READY` (procedure, local guards, and evidence format prepared).  
 **Execution:** `BLOCKED – awaiting approved source/principal`. No Staging restore has been executed by this preparation.  
 **IAM Least Privilege:** `BLOCKED – awaiting real IONOS ContractUserId`.
@@ -54,7 +56,7 @@ Rollback means keep traffic closed, stop web and workers, preserve the failed ta
 
 Create one access-controlled record per execution. Use UTC ISO-8601 timestamps and immutable resource/version references. Do not store passwords, tokens, private keys, connection URLs, customer data, or unredacted payloads. The template at `staging-recovery-evidence-template.json` starts as `NOT_EXECUTED` / `BLOCKED`; null fields are intentionally absent evidence, not mock values.
 
-Required timeline: run start; incident declaration; selected backup/snapshot and recovery point; restore start/end and duration; first service-ready time; application-ready time; integrity and smoke test start/end/results; operator validation; healthy time; cleanup start/end/result; close time. RPO is `incident/business reference time - selected recovery point` per the approved convention (record both points and signed duration); RTO is `service/business restoration time - declared incident time` per the approved endpoint. The approval must specify the exact RTO endpoint before `T0`. Preserve raw evidence references and reviewer identity so another operator can recompute each metric. No estimate or technical synthetic timing may populate actual-measurement fields.
+Required timeline: run start; incident declaration; selected backup/snapshot and recovery point; restore start/end and duration; first service-ready time; application-ready time; integrity and smoke test start/end/results; operator validation; healthy time; cleanup start/end/result; close time. RPO uses the actually restored and verified commit frontier against the approved incident/business reference, including missing acknowledged probes. The selected backup point alone is not proof of the restored frontier; record both selection and verified result with signed duration and clock uncertainty; RTO is `businessServiceRestoredAtUtc - incidentDeclaredAtUtc` (or the explicitly pre-approved earlier impairment start), including all required service, application, business, operator and stability checks. A service-ready timestamp alone is not the endpoint. The approval must specify the exact RTO endpoint before `T0`. Preserve raw evidence references and reviewer identity so another operator can recompute each metric. No estimate or technical synthetic timing may populate actual-measurement fields. Attach protected approval, source/commit-frontier, clock, stability and business-restoration records through evidenceRefs; the compact template is not a complete standalone proof. Full-backup evidence cannot close the separate WAL protection-lag requirements in the measurement plan.
 
 ## Status
 

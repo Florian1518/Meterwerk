@@ -1,5 +1,7 @@
 # Bekannte Einschränkungen
 
+Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
 ## Aktuell: finale lokale RC-Bewertung auf `0186e076`, 02.10.2026
 
 **LOCAL SOFTWARE ACCEPTANCE: PASSED.**

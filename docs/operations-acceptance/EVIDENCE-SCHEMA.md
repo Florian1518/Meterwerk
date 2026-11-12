@@ -1,9 +1,11 @@
 # Normatives Evidence-Schema v1
 
+Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMENT.md). Nachweisklassifizierung: [Evidence Index](EVIDENCE-INDEX.md).
+
 [Leere Vorlage](evidence-template.json) · [Paket](README.md)
 
 Dieser dokumentierte Integrationsvertrag ist noch kein eingebauter Runtime-
-Validator. Die Vorlage enthält keine ausgeführten Events oder Freigaben. Vor
+Validator. Die Vorlage enthält keine ausgeführten Events oder run-spezifischen Freigaben. Die zwei vorbelegten RPO-/RTO-Testziele sind keine Ausführungsevidence. Vor
 Implementierung ist der Vertrag als strikte Validierung inklusive Semantik
 umzusetzen. Ein leeres Template ist niemals ein bestandener Test.
 
@@ -28,28 +30,28 @@ umzusetzen. Ein leeres Template ist niemals ein bestandener Test.
 
 ## Top-Level-Vertrag
 
-| Feld                                   | Typ / Pflichtinhalt                                                                                                           |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`                        | Integer 1                                                                                                                     |
-| `recordKind`                           | `TEMPLATE` oder `DRILL_EVIDENCE`                                                                                              |
-| `planBaseSha`                          | Akzeptierter Master-SHA                                                                                                       |
-| `planRevisionSha`, `candidateSha`      | 40-Hex oder null; vor Ausführung Plan-/Implementierungsstand fixieren                                                         |
-| `runId`, `incidentId`, `correlationId` | ID oder null; bei Ausführung vollständig, Incident=Correlation                                                                |
-| `classification`, `environment`        | `STALE_PIPELINE`, `non-production-drill`                                                                                      |
-| `executionStatus`                      | `NOT_EXECUTED`, `RUNNING`, `COMPLETED`, `ABORTED`                                                                             |
-| `result`                               | `PENDING`, `BLOCKED`, `PASSED`, `FAILED`, `INCONCLUSIVE`, `ABORTED`                                                           |
-| `scope`                                | Zweck sowie Provider-/Kanal-/Source-/Umgebungs-/Rollenreferenzen entsprechend Vorlage; null bis bestätigt                     |
-| `approvals`                            | Array tatsächlicher Entscheidungen; keine impliziten Freigaben                                                                |
-| `approvedTargetsMs`                    | Zahlen erst nach Freigabe; Vorlage ausschließlich null                                                                        |
-| `timestamps`                           | Zehn Pflichtzeitpunkte plus Diagnose, Declaration, Beeinträchtigung, Service-/App-/Business-Readiness und Operatorvalidierung |
-| `timingEvidence`                       | Pro belegtem Zeitpunkt Herkunft, Capture-Zeit, Methode und Unsicherheit                                                       |
-| `dispatchAttempts`                     | Sämtliche Versuche einschließlich Provider-Annahme und Fehlschlägen                                                           |
-| `externalReceipt`                      | Externer Empfangspunkt, korrelierte Message-ID und authentifizierter Beleg                                                    |
-| `humanResponse`                        | Person-, Seen-, ACK-, Diagnose- und Aktionsbelege                                                                             |
-| `technicalHealth`                      | Fehler vor/nach ACK, Reparatur und unabhängige Healthy-Beobachtungen                                                          |
-| `metricsMs`                            | Sieben Hauptintervalle plus ergänzende Metriken, nur aus belegten Zeitpunkten                                                 |
-| `rpo`, `rto`                           | Jeweilige Profile, Quellen, Einzelmessungen, Prüfergebnisse                                                                   |
-| `artifacts`, `gateResults`, `review`   | Hashmanifest, gateweise Bewertung und unabhängiger Review                                                                     |
+| Feld                                   | Typ / Pflichtinhalt                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`                        | Integer 1                                                                                                                             |
+| `recordKind`                           | `TEMPLATE` oder `DRILL_EVIDENCE`                                                                                                      |
+| `planBaseSha`                          | Akzeptierter Master-SHA                                                                                                               |
+| `planRevisionSha`, `candidateSha`      | 40-Hex oder null; vor Ausführung Plan-/Implementierungsstand fixieren                                                                 |
+| `runId`, `incidentId`, `correlationId` | ID oder null; bei Ausführung vollständig, Incident=Correlation                                                                        |
+| `classification`, `environment`        | `STALE_PIPELINE`, `non-production-drill`                                                                                              |
+| `executionStatus`                      | `NOT_EXECUTED`, `RUNNING`, `COMPLETED`, `ABORTED`                                                                                     |
+| `result`                               | `PENDING`, `BLOCKED`, `PASSED`, `FAILED`, `INCONCLUSIVE`, `ABORTED`                                                                   |
+| `scope`                                | Zweck sowie Provider-/Kanal-/Source-/Umgebungs-/Rollenreferenzen entsprechend Vorlage; null bis bestätigt                             |
+| `approvals`                            | Array tatsächlicher Entscheidungen; keine impliziten Freigaben                                                                        |
+| `approvedTargetsMs`                    | RPO 300000 ms / RTO 14400000 ms als übergebene Testziele vorbelegt; übrige Ziele null bis Freigabe; keine Messwerte oder Run-Freigabe |
+| `timestamps`                           | Zehn Pflichtzeitpunkte plus Diagnose, Declaration, Beeinträchtigung, Service-/App-/Business-Readiness und Operatorvalidierung         |
+| `timingEvidence`                       | Pro belegtem Zeitpunkt Herkunft, Capture-Zeit, Methode und Unsicherheit                                                               |
+| `dispatchAttempts`                     | Sämtliche Versuche einschließlich Provider-Annahme und Fehlschlägen                                                                   |
+| `externalReceipt`                      | Externer Empfangspunkt, korrelierte Message-ID und authentifizierter Beleg                                                            |
+| `humanResponse`                        | Person-, Seen-, ACK-, Diagnose- und Aktionsbelege                                                                                     |
+| `technicalHealth`                      | Fehler vor/nach ACK, Reparatur und unabhängige Healthy-Beobachtungen                                                                  |
+| `metricsMs`                            | Sieben Hauptintervalle plus ergänzende Metriken, nur aus belegten Zeitpunkten                                                         |
+| `rpo`, `rto`                           | Jeweilige Profile, Quellen, Einzelmessungen, Prüfergebnisse                                                                           |
+| `artifacts`, `gateResults`, `review`   | Hashmanifest, gateweise Bewertung und unabhängiger Review                                                                             |
 
 ## Unterobjekte und Arrayelemente
 

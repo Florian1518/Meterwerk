@@ -1,5 +1,7 @@
 ﻿# Operative Notification-Architektur
 
+Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMENT.md). Nachweisklassifizierung: [Evidence Index](EVIDENCE-INDEX.md).
+
 [Paket und Status](README.md) · [Freigaben](APPROVALS-AND-GATES.md)
 
 ## Bestehender providerneutraler Core-Pfad

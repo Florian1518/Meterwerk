@@ -1,8 +1,11 @@
 # Meterwerk-Dokumentation
 
+- [Phase-3-Gesamtbewertung und einzige externe Restpunktliste](operations-acceptance/ASSESSMENT.md)
+- [Zentraler Phase-3-Evidence-Index](operations-acceptance/EVIDENCE-INDEX.md)
+
 - [Operatives Non-Production-Abnahmepaket](operations-acceptance/README.md) – externer On-call-Drill, RPO/RTO-Messpläne und Freigabegates; noch nicht ausgeführt.
 
-- [Verbindliche Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md) – technische Abnahme, operative Restpunkte, externe Blocker und historische Evidence.
+- [Verbindliche Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md) – geschlossene technische Baseline und historische Evidence; aktueller Gesamtstatus siehe Gesamtbewertung.
 
 - [README](../README.md) – Einstieg und Schnellstart
 - [ARCHITECTURE](ARCHITECTURE.md) – Komponenten und Datenfluss

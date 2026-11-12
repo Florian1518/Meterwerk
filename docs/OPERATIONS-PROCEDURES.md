@@ -1,5 +1,7 @@
 # Häufige Betriebsabläufe
 
+Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
 - **Tenant/Benutzer:** Plattform-/Tenantverwaltung öffnen, Tenant explizit wählen, Benutzer einladen, Rolle und Property-Grants prüfen.
 - **API Key:** eigenen Tenant wählen, Scope/Ablauf setzen, Secret einmal sicher anzeigen, später rotieren oder widerrufen.
 - **Webhook:** Ziel und Events validieren, Secret einmal sicher speichern, Delivery/Retry prüfen, bei Verdacht rotieren.

@@ -2,7 +2,13 @@
 
 Planstand: 12.11.2026. Referenz technische Phase 3: Master `edb5a614dbe11adfa1de49ec1a42d6cf6c5f6f1c`.
 
-**Phase 3 Technical Acceptance: PASSED WITH EXTERNAL OPERATIONAL BLOCKERS.** Die formale technische Abnahme bleibt geschlossen: **13 PASSED, 0 PARTIAL, 3 PENDING, 2 BLOCKED**. Dieses Paket ändert oder entwertet keine angenommene Technical-Acceptance-Evidence.
+**PHASE 3 TECHNICAL ACCEPTANCE: CLOSED.** Die formale technische Abnahme bleibt geschlossen: **13 PASSED, 0 PARTIAL, 3 PENDING, 2 BLOCKED**. Dieses Paket ändert oder entwertet keine angenommene Technical-Acceptance-Evidence.
+
+**PHASE 3 OPERATIONAL PREPARATION: READY.**
+
+**PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION.**
+
+Verbindlich sind die [Gesamtbewertung mit einziger externer Restpunktliste und Abschlussreihenfolge](ASSESSMENT.md) und der [Evidence Index](EVIDENCE-INDEX.md).
 
 ## Core Alerting
 
@@ -14,21 +20,21 @@ Operational RPO- und RTO-Testziele sind ≤300 s beziehungsweise ≤4 h. Es sind
 
 ## Statusmatrix
 
-| Bereich                                                            | Status                                    | Abgrenzung / nächste Voraussetzung                                                                  |
-| ------------------------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Phase 3 technische Acceptance                                      | PASSED WITH EXTERNAL OPERATIONAL BLOCKERS | 13 PASSED / 0 PARTIAL / 3 PENDING / 2 BLOCKED; geschlossen                                          |
-| Core provider-neutral HTTP Alerting                                | PASSED                                    | Automatisierter isolierter Receiver-Test; keine externe Zustellung oder On-call-Aussage             |
-| Trigger/Resolve, Severity/Priority, Dedup-Key                      | PASSED                                    | Payload- und Receiver-Vertrag automatisiert geprüft                                                 |
-| Transportfehler, Timeout und Fehler-Audit                          | PASSED                                    | Fail-closed; vorhandene Route wiederholt nicht automatisch (ein Versuch)                            |
-| Optional PagerDuty Provider Validation                             | NOT PERFORMED                             | Kein Account/Secret; keine Voraussetzung für Core-Acceptance                                        |
-| Repräsentativer menschlicher External Notification / On-call Drill | PENDING                                   | Genehmigter externer Kanal, Operator/Observer, Zeitfenster und echte Receipt-/ACK-Evidence nötig    |
-| Operational/SLA Alert Response                                     | PENDING                                   | Kein realer Bereitschaftslauf; lokaler Receiver misst keine menschliche Reaktion                    |
-| Operational RPO/RTO Plan                                           | READY FOR APPROVAL                        | Testziele freigegeben; repräsentative Quelle, Recovery-Umgebung und Messscope gesondert freizugeben |
-| Operational/SLA RPO/RTO                                            | PENDING                                   | Kein repräsentativer operativer Messlauf                                                            |
-| IAM Least Privilege                                                | BLOCKED                                   | `IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId`; kein Workaround                |
-| Staging Recovery preparation                                       | READY                                     | Runbook, evidence schema and local validate-only preflight prepared; no external execution claimed  |
-| Staging Recovery execution                                         | BLOCKED                                   | Awaiting approved source/principal; IAM least-privilege status remains separately blocked           |
-| Vertragliche SLA-Abnahme                                           | NOT ASSESSED                              | Keine Vertragszahlen oder SLA-Abnahme behauptet                                                     |
+| Bereich                                                            | Status             | Abgrenzung / nächste Voraussetzung                                                                  |
+| ------------------------------------------------------------------ | ------------------ | --------------------------------------------------------------------------------------------------- |
+| Phase 3 technische Acceptance                                      | CLOSED             | 13 PASSED / 0 PARTIAL / 3 PENDING / 2 BLOCKED; geschlossen                                          |
+| Core provider-neutral HTTP Alerting                                | PASSED             | Automatisierter isolierter Receiver-Test; keine externe Zustellung oder On-call-Aussage             |
+| Trigger/Resolve, Severity/Priority, Dedup-Key                      | PASSED             | Payload- und Receiver-Vertrag automatisiert geprüft                                                 |
+| Transportfehler, Timeout und Fehler-Audit                          | PASSED             | Fail-closed; vorhandene Route wiederholt nicht automatisch (ein Versuch)                            |
+| Optional PagerDuty Provider Validation                             | NOT PERFORMED      | Kein Account/Secret; keine Voraussetzung für Core-Acceptance                                        |
+| Repräsentativer menschlicher External Notification / On-call Drill | PENDING            | Genehmigter externer Kanal, Operator/Observer, Zeitfenster und echte Receipt-/ACK-Evidence nötig    |
+| Operational/SLA Alert Response                                     | PENDING            | Kein realer Bereitschaftslauf; lokaler Receiver misst keine menschliche Reaktion                    |
+| Operational RPO/RTO Plan                                           | READY FOR APPROVAL | Testziele freigegeben; repräsentative Quelle, Recovery-Umgebung und Messscope gesondert freizugeben |
+| Operational/SLA RPO/RTO                                            | PENDING            | Kein repräsentativer operativer Messlauf                                                            |
+| IAM Least Privilege                                                | BLOCKED            | `IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId`; kein Workaround                |
+| Staging Recovery preparation                                       | READY              | Runbook, evidence schema and local validate-only preflight prepared; no external execution claimed  |
+| Staging Recovery execution                                         | BLOCKED            | Awaiting approved source/principal; IAM least-privilege status remains separately blocked           |
+| Vertragliche SLA-Abnahme                                           | NOT ASSESSED       | Keine Vertragszahlen oder SLA-Abnahme behauptet                                                     |
 
 ## Vorhandene Implementierung und Tests
 
@@ -38,11 +44,7 @@ Die bestehenden Watchdog-Tests decken fünf isolierte Fehlerklassifikationen, si
 
 ## Verbleibende externe/operative Arbeit
 
-Der nächste passende Schritt ist ein separat genehmigter menschlicher On-call-Drill über einen vorhandenen, vom Betreiber freigegebenen externen Kanal. Das kann PagerDuty sein, ist aber optional; ein selbst betriebener Webhook oder anderer freigegebener Kanal ist ebenfalls möglich. Ohne externen Kanal bleibt menschliche Zustellung/ACK pending, während Core Alerting abgeschlossen ist.
-
-Operational RPO/RTO benötigen eine eigene repräsentative, autorisierte Non-Production-Messung. Die historischen technischen Baselines sind keine SLA-Evidence. IAM und Staging Recovery bleiben aus ihren dokumentierten Autorisierungsgründen blockiert.
-
-The executable Staging preparation is in [the Staging Recovery runbook](STAGING-RECOVERY-RUNBOOK.md), with a `NOT_EXECUTED` evidence template and a side-effect-free, validate-only preflight. The existing local restore command remains restricted to loopback `test` databases and is not a remote-Staging restore tool. The real execution remains blocked until an approved non-production source, isolated target, scoped principal, and change authorization are provided.
+Die einzige verbindliche Restpunktliste und Reihenfolge stehen in der [Gesamtbewertung](ASSESSMENT.md). Konkrete Betreiberinputs und Freigaben stehen als Nächstes an; die Planerstellung ist abgeschlossen. Der separate externe Human-Drill kann unabhängig von DB-Recovery vorbereitet werden. Das [Staging-Runbook](STAGING-RECOVERY-RUNBOOK.md) beschreibt das Verfahren; seine Vorlage bleibt NOT_EXECUTED/BLOCKED.
 
 ## Grenzen und Validierung
 

@@ -1,5 +1,7 @@
 # Betriebs- und Operations-Handbuch
 
+Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
 ## Externes Staging
 
 Verbindliche Start-, Smoke-, Backup- und Rollback-Schritte sowie Monitoring-Schwellen
@@ -18,7 +20,7 @@ In-Memory-Outbox; SMTP/API sind keine implementierte externe Zustellung.
 
 ## Dienste und Health
 
-Web liefert `/api/health/live`, `/api/health/ready` und `/api/system/build-info`. PostgreSQL ist die fachliche Datenquelle; MQTT, Web, Rules-/Rollout-/Notification-Worker und Object Storage werden getrennt überwacht. Logs enthalten keine Secrets oder unnötigen Kundendaten.
+Web liefert `/api/health/live`, `/api/health/ready` und `/api/system/build-info`. PostgreSQL ist die fachliche Datenquelle; MQTT, Web, Rules-/Rollout-/MQTT-Worker und Object Storage werden getrennt überwacht. Logs enthalten keine Secrets oder unnötigen Kundendaten.
 
 Start/Stop lokal: `pnpm db:local` oder `docker compose up -d db mqtt`; Web `pnpm dev`; Stop mit Strg+C bzw. `docker compose down`. Staging verwendet ausschließlich `compose.staging.yaml` und eigene Variablen.
 

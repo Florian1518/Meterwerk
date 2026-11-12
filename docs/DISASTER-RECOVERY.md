@@ -1,5 +1,7 @@
 # Disaster Recovery
 
+Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
 ## Aktueller Abnahmestand: 12.11.2026
 
 Verbindlich ist die [finale Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md): technische synthetische Recovery, WAL/RPO/RTO, Detection, Notification und menschliche Drill-ACK sind bestanden. Recovery und Watchdog besitzen echte Schedule-Nachweise. Operative/SLA-Abnahme bleibt offen; IAM und Staging Recovery bleiben extern blockiert. Die datierten Nachweise unten beschreiben ihren damaligen Stand; frühere fehlende Offsite-/Schedule-Nachweise werden durch die Matrix abgelöst, ohne Fehlerhistorie zu löschen. Dieses Runbook ist keine Betriebsfreigabe.
@@ -19,7 +21,7 @@ No Production provider, bucket, KMS key, WAL archive, or credential is configure
 by this phase. Production recovery remains blocked until the external operator
 provisions and accepts those resources.
 
-## Operative Evidence vom 03.11.2026
+## Historische synthetische CI-Evidence vom 03.11.2026
 
 Code-Kandidat `21e196762c18bc8ad7b3425a2b49652a0de43acc` wurde mit
 [PR #4](https://github.com/Florian1518/Meterwerk/pull/4) integriert;

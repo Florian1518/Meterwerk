@@ -3,20 +3,19 @@
 Stand: **12.11.2026**, alle Ereigniszeiten in **UTC**. Berichtszeitzone: UTC;
 Europe/Berlin ist am Stichtag UTC+1.
 
-**Phase 3 Technical Acceptance: PASSED WITH EXTERNAL OPERATIONAL BLOCKERS.**
+**PHASE 3 TECHNICAL ACCEPTANCE: CLOSED.**
 
-Die technische Abnahme kann für die unten belegten isolierten synthetischen
-Szenarien fachlich geschlossen werden. Der formale Abschluss erfolgt mit Review
-und Annahme dieser Konsolidierung. **Volle operative Phase-3-Abnahme: nicht
-bestanden, weiterhin offen.** Dies ist keine Production-, Hardware-, IAM- oder
-Staging-Freigabe und kein Nachweis, dass alle getesteten Feature-Branches auf
-Master integriert oder bereitgestellt sind.
+Die technische Abnahme ist im übergebenen akzeptierten Scope geschlossen.
+**PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION.**
+Dies ist keine Production-, Hardware-, IAM- oder Staging-Freigabe und keine
+Behauptung vollständiger Integration oder Bereitstellung der Evidence-Branches.
 
-Dieses Dokument ist die einzige aktuelle Phase-3-Statusmatrix. Es ersetzt die
-Statusaussagen früherer Readiness- und Acceptance-Berichte ausschließlich für
-den hier beschriebenen Recovery-/WAL-/Alert-Scope. Die ältere Gateway-Transport-
-Phase in `PHASE3-E2E.md` und andere Produktphasen werden nicht neu bewertet.
-Historische Fehler, Messwerte, Grenzen und damals offene Punkte bleiben erhalten.
+Diese Matrix bewahrt die technische Baseline. Die verbindliche aktuelle
+[Gesamtbewertung](../operations-acceptance/ASSESSMENT.md) trennt Vorbereitung,
+Ausführung und operative Abnahme und führt die einzige externe Restpunktliste.
+Der [Evidence Index](../operations-acceptance/EVIDENCE-INDEX.md) klassifiziert
+historische und lokale Belege. Die ältere Gateway-Transport-Phase und andere
+Produktphasen werden nicht neu bewertet.
 
 ## Änderung gegenüber dem übergebenen akzeptierten Stand
 
@@ -69,13 +68,13 @@ Schließungsbestätigung liegen nicht vor. Keine Kontaktaufnahme wurde ausgefüh
 | Synthetic Human Response Drill                     | ACK lässt Fehler bestehen; technische Reparatur stellt Health her                      | E10: **531.350 s** Incident→healthy                                                 | **PASSED**                  | Nur synthetischer Stale-Zeitstempel repariert; kein Infrastruktur-Recovery                                                   | Operativen Drill nach Freigabe durchführen                                             |
 | Genuine Recovery Validation schedule               | Erfolgreiches echtes `event=schedule`                                                  | E8: 42666577374                                                                     | **PASSED**                  | Synthetische Recovery; einzelner echter Lauf belegt keine pünktliche Dauerplanung                                            | Zeitplanzuverlässigkeit operativ beobachten                                            |
 | Technical Independent Watchdog                     | Implementierung, Push und echter Master-Schedule mit Evidence                          | E7/E9: Push plus zwei Schedule-Läufe; E9-Artefakt geprüft                           | **PASSED** (zuvor PARTIAL)  | Metadatenquelle statt Live-WAL; synthetischer Empfänger, keine Cross-run-Deduplizierung oder garantierte Taktung             | Supportfall mit vorhandenen Nachweisen bewerten; keine weitere Cron-Änderung           |
-| Operational/SLA RPO/RTO                            | Vereinbarte operative Grenzen unter repräsentativen Bedingungen                        | Kein entsprechender akzeptierter Drill                                              | **PENDING**                 | Technische Zeiten schließen Provisioning, Betreiber und Produktionslast aus                                                  | Autorisierten Operations-Acceptance-Plan mit Messgrenzen erstellen                     |
+| Operational/SLA RPO/RTO                            | Vereinbarte operative Grenzen unter repräsentativen Bedingungen                        | Kein entsprechender akzeptierter Drill                                              | **PENDING**                 | Technische Zeiten schließen Provisioning, Betreiber und Produktionslast aus                                                  | Vorbereiteten Messplan run-spezifisch genehmigen und real ausführen                    |
 | Operational/SLA Alert Response                     | Vereinbarte Detection-, Notification-, ACK- und Recovery-Ziele                         | Technische/synthetische Vorstufen vorhanden                                         | **PENDING**                 | Kein repräsentatives On-call- oder SLA-Ergebnis                                                                              | Verantwortliche, Eskalation, Messziele und Zeitfenster festlegen                       |
 | Representative external notification/on-call drill | Reale freigegebene Zustellung und repräsentative menschliche Reaktion                  | Kein entsprechender akzeptierter Drill                                              | **PENDING**                 | Bisher ausschließlich synthetischer Receiver                                                                                 | Konkreten Auftrag für Kanal, Empfänger und Drill einholen                              |
 | IAM Least Privilege                                | Realer IONOS-Prinzipal mit überprüften Minimalrechten                                  | Übergabe und archivierte IONOS-Grenzen                                              | **BLOCKED — extern**        | Echter IONOS `ContractUserId` fehlt; bestehender Admin-Kontext beweist keine Minimalrechte                                   | Betreiber stellt reale Identität und Autorisierung bereit; nichts ableiten oder ändern |
 | Staging Recovery                                   | Freigegebene Quelle und Principal für isoliertes Recovery                              | Keine freigegebene Source-/Principal-Kombination                                    | **BLOCKED — Autorisierung** | Technische synthetische Recovery ersetzt keine Staging-Freigabe                                                              | Schriftlich genehmigte Quelle, Principal, Scope und Fenster bereitstellen lassen       |
 
-Aktuell: **13 PASSED, 0 PARTIAL, 3 PENDING, 2 BLOCKED**. Der frühere
+Technische Baseline-Matrix: **13 PASSED, 0 PARTIAL, 3 PENDING, 2 BLOCKED**. Der frühere
 Watchdog-PARTIAL-Status ist ausschließlich wegen neuer echter Schedule-Evidence
 abgelöst. Operative Unvollständigkeit wird nicht durch technische PASS-Zeilen
 verdeckt. Die offenen operativen Punkte sind fehlende Abnahmen, keine daraus
@@ -108,16 +107,16 @@ Recovery 41636754986/41636765785, Master-CI 41638394904, Push-Recovery
 [Readiness-Bericht](../SOFTWARE-READINESS-RC7.md) erhalten. Manuelle und
 Push-Läufe ersetzen keinen Schedule-Nachweis. RC7 bleibt unverändert.
 
-## Menschliche Reaktionskette
+## Historische menschliche Reaktionskette im synthetischen lokalen Drill
 
-| Ereignis                                   | UTC                      |
-| ------------------------------------------ | ------------------------ |
-| Incident injiziert / erkannt               | 2026-11-11T14:19:36.890Z |
-| Notification empfangen                     | 2026-11-11T14:19:36.962Z |
-| Menschliche ACK, Florian1518               | 2026-11-11T14:26:00.564Z |
-| Nach ACK weiterhin FAILED / STALE_PIPELINE | 2026-11-11T14:28:28.234Z |
-| Reparaturstart                             | 2026-11-11T14:28:28.237Z |
-| Healthy nach technischer Reparatur         | 2026-11-11T14:28:28.240Z |
+| Ereignis                                                 | UTC                      |
+| -------------------------------------------------------- | ------------------------ |
+| Incident injiziert / erkannt                             | 2026-11-11T14:19:36.890Z |
+| Notification am lokalen synthetischen Receiver empfangen | 2026-11-11T14:19:36.962Z |
+| Menschliche ACK, Florian1518                             | 2026-11-11T14:26:00.564Z |
+| Nach ACK weiterhin FAILED / STALE_PIPELINE               | 2026-11-11T14:28:28.234Z |
+| Reparaturstart                                           | 2026-11-11T14:28:28.237Z |
+| Healthy nach technischer Reparatur                       | 2026-11-11T14:28:28.240Z |
 
 Incident→ACK **383.674 s**, Incident→healthy **531.350 s**. ACK hat Health
 **nicht** gelöscht. Nur die reparierte synthetische technische Bedingung
@@ -190,29 +189,23 @@ Integrations-/Bereitstellungsgrenze, keine Widerlegung der getesteten Evidence.
 Die Konsolidierung importiert ausschließlich Dokumentation und nicht geheime
 Evidence; keine Runtime, Workflows oder Infrastruktur werden verändert.
 
-Extern verbleiben die reale IONOS-Identität und passende Autorisierung,
-genehmigte Staging-Quelle/Principal sowie Betreiberentscheidungen zu
-repräsentativen On-call-Bedingungen, externem Benachrichtigungskanal und
-operativen Messzielen. Die GitHub-Support-Eskalation ist laut Übergabe offen;
-fehlender Schedule-Nachweis ist inzwischen behoben, verlässliche Taktung ist
-nicht bestätigt. Kein Zugriff auf Support-Inhalte oder reale Infrastruktur
-wurde zur Konsolidierung benötigt.
+Die einzige aktuelle externe Restpunktliste steht in der
+[Gesamtbewertung](../operations-acceptance/ASSESSMENT.md). Der historische
+GitHub-Supportfall ist laut Übergabe offen; fehlende technische Schedule-Evidence
+ist behoben, verlässliche Betriebstaktung bleibt unbestätigt.
 
-## Abschluss und exakt nächster Schritt
+## Abschluss und nächster Schritt
 
-**Technisch fachlich abschließbar: ja, mit dem ausgewiesenen Scope und den
-externen operativen Restpunkten. Formaler Abschluss: nach normalem Review und
-Annahme dieses Dokumentations-PR. Volle operative Phase 3: nein.**
+**PHASE 3 TECHNICAL ACCEPTANCE: CLOSED.** Operations-Vorbereitung ist READY,
+operative Abnahme bleibt PENDING EXTERNAL VALIDATION. Der Plan liegt vor.
+Als Nächstes sind reale Identität, konkrete Quelle/Ziel/Principal und
+run-spezifische Betreiberfreigaben gemäß Gesamtbewertung einzuholen.
+Keine Ausführungs-, Phase-4- oder Production-Freigabe wird dadurch erteilt.
 
-Nächste Aufgabe: **„Phase 3 Operations Acceptance – repräsentativen externen
-Notification-/On-call-Drill und RPO/RTO-Messplan zur Freigabe vorbereiten“**.
-Zuerst Verantwortliche, Kanal/Empfänger, Szenarien, Messgrenzen, UTC-Zeitfenster,
-Abbruchkriterien und erforderliche Source-/Principal-Autorisierung konkret
-dokumentieren; getestete SHAs gegen den vorgesehenen Deployment-Kandidaten
-abgleichen. Der Plan ist keine Ausführungsfreigabe. Kein erneutes Watchdog-
-Cron-Tuning und keine eigenmächtige Phase-4-/Production-Freigabe.
+## Historische Prüfung der technischen Konsolidierung
 
-## Prüfung der Konsolidierung
+Die folgenden Ergebnisse gehören zur früheren technischen Konsolidierung.
+Aktuelle lokale Checks stehen im [Prüfbericht](../operations-acceptance/VALIDATION.md).
 
 Lokal am 12.11.2026 bestanden: Dokumentationslinks (111 Markdown-Dateien),
 Dokumentationsvalidierung (13 erforderliche Guides), Prettier für alle geänderten

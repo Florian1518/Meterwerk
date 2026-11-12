@@ -1,5 +1,7 @@
 ﻿# Externer Notification- und Human-On-call-Drill
 
+Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMENT.md). Nachweisklassifizierung: [Evidence Index](EVIDENCE-INDEX.md).
+
 [Paket](README.md) · [Gates](APPROVALS-AND-GATES.md) · [Evidence](EVIDENCE-SCHEMA.md)
 
 **Core Alerting / provider-neutral delivery: PASSED** im automatisierten synthetischen HTTP-Receiver-Test. **Repräsentativer menschlicher External Notification / On-call Drill: PENDING.** Der Core-Test ist kein Nachweis für einen externen Dienst, Mobilgeräte oder eine reale Bereitschaftsperson. Ein PagerDuty-Account ist keine Voraussetzung; für einen späteren menschlichen Drill ist irgendein separat freigegebener externer Kanal nötig. Kein Versandauftrag durch dieses Dokument.

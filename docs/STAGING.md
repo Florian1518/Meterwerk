@@ -1,5 +1,7 @@
 ﻿# Externes Staging – Meterwerk v1.0 RC
 
+Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
 Konfigurationsstand 2026-10-14 für Ubuntu 24.04 auf IONOS und `staging.fesch-elektrotechnik.de`. Apache belegt auf dem Host bereits 80/443; der Meterwerk-VHost ist nur vorbereitet, nicht eingerichtet. Bestehende notrust.me-VHosts sowie Mail-, DNS-, Web-, MariaDB- und Webmin-Dienste bleiben unverändert. Historische Acceptance-Nachweise beziehen sich auf ihre jeweils dokumentierte Revision, nicht automatisch auf diese Änderungen. Aktuelle Images und Migration-Runner müssen aus demselben freigegebenen Commit neu gebaut, geprüft und per Digest ausgewählt werden. Diese Vorbereitung ist kein Deployment- oder Runtime-Nachweis.
 
 **STAGING_DEPLOYMENT_PENDING: JA.** Vorbereitung, kein Deploymentnachweis. Keine Production-Ressourcen, Kundendaten, Hardware, echten Nachrichten oder Abrechnungen verwenden. Keine Ressourcen, Secrets, GitHub Environments oder Tags wurden angelegt. Siehe [Readiness-Bericht](acceptance/STAGING-DEPLOYMENT-READINESS.md).
