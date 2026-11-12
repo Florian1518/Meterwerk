@@ -4,6 +4,13 @@ Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMEN
 
 [Paket](README.md) · [Gates](APPROVALS-AND-GATES.md) · [Evidence](EVIDENCE-SCHEMA.md)
 
+Verbindliche Ausführungsdetails: [Operator-Ausführungskarte](HUMAN-ON-CALL-EXECUTION.md)
+mit GO/NO-GO, TEST-Nachrichten, Trigger/Receipt/ACK/Diagnose, verpflichtendem
+Resolve, Eskalation und Fehlerfällen. Die [versionierte Evidence-Ergänzung](HUMAN-ON-CALL-EVIDENCE.md)
+erfasst Resolve, Incidentzuordnung und alle externen Attempts zusätzlich zur
+unveränderten Basisvorlage v1. Der Ablauf ist vorbereitet; konkrete Kanalanbindung
+und Versandfreigabe fehlen, Ausführung bleibt NOT_EXECUTED/BLOCKED.
+
 **Core Alerting / provider-neutral delivery: PASSED** im automatisierten synthetischen HTTP-Receiver-Test. **Repräsentativer menschlicher External Notification / On-call Drill: PENDING.** Der Core-Test ist kein Nachweis für einen externen Dienst, Mobilgeräte oder eine reale Bereitschaftsperson. Ein PagerDuty-Account ist keine Voraussetzung; für einen späteren menschlichen Drill ist irgendein separat freigegebener externer Kanal nötig. Kein Versandauftrag durch dieses Dokument.
 
 ## Bereits automatisiert geprüfter Core-Ablauf
@@ -23,8 +30,8 @@ Initialer Incident: **STALE_PIPELINE**. Nur dedizierter Non-Production-Heartbeat
 5. Das vorhandene providerneutrale HTTP-Envelope wird an den freigegebenen externen Adapter/Channel geleitet. Dispatchversuch, Transportstatus und Anbieterannahme getrennt erfassen. Externen Empfang und Incident-ID/-Zeit nur aus verifizierbarem Kanalbeleg erfassen; HTTP 2xx oder lokaler Receiver-Receipt ist dafür kein Ersatz.
 6. Reale benannte Person erfasst `operatorSeenAtUtc`, `humanAcknowledgedAtUtc`, authentifizierte Actor-Referenz und ACK-Beleg. Kein automatischer ACK. Direkt danach technischen FAILED-Zustand erneut belegen.
 7. Operator dokumentiert Diagnose und startet erst danach genehmigte Reparatur (`recoveryActionStartedAtUtc`). Keine Health-Flag-Manipulation.
-8. Unabhängiger Observer bestätigt zwei frische erfolgreiche Beobachtungen; zweite Zeit ist `healthyAgainAtUtc`. Erst danach darf optional ein externes Resolve gesendet werden. Resolve/ACK ändern keine technische Health.
-9. Lead erfasst `incidentClosedAtUtc`; Reviewer prüft alle Events, Fehler/Attempts, Zeitquellen, Health-Trennung und Findings. Originale Evidence bleibt append-only erhalten.
+8. Unabhängiger Observer bestätigt zwei frische erfolgreiche Beobachtungen; zweite Zeit ist `healthyAgainAtUtc`. Erst danach wird für diesen Drill verpflichtend ein genehmigtes externes Resolve mit demselben Key gesendet. Externer Receipt, menschliche Resolve-Bestätigung und genau derselbe Incident/Thread ohne zweiten Vorgang müssen belegt sein. Resolve/ACK ändern keine technische Health.
+9. Lead erfasst `incidentClosedAtUtc` nach Resolve, genehmigter Nachbeobachtung und unabhängigem Review. Reviewer prüft alle Events, Fehler/Attempts, Zeitquellen, Health-Trennung und Findings. Originale Evidence bleibt append-only erhalten.
 
 ## Zeitpunkte und Metriken
 

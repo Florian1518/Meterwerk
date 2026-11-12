@@ -4,6 +4,12 @@ Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMEN
 
 [Leere Vorlage](evidence-template.json) · [Paket](README.md)
 
+Für den vollständigen Human-Drill zusätzlich den getrennten
+[Ergänzungsvertrag v1](HUMAN-ON-CALL-EVIDENCE.md) und dessen leere Vorlage nutzen.
+Er dokumentiert Route/Freigaben, Resolve-Receipt und Human-Bestätigung,
+Incidentzuordnung, Eskalation und Nachbeobachtung. Das Basisschema und seine
+geschlossene Schlüsselmenge bleiben unverändert; beide Records gemeinsam prüfen.
+
 Dieser dokumentierte Integrationsvertrag ist noch kein eingebauter Runtime-
 Validator. Die Vorlage enthält keine ausgeführten Events oder run-spezifischen Freigaben. Die zwei vorbelegten RPO-/RTO-Testziele sind keine Ausführungsevidence. Vor
 Implementierung ist der Vertrag als strikte Validierung inklusive Semantik

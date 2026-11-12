@@ -4,6 +4,12 @@ Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Rei
 
 ## Vorgeschlagener operativer Notification-Pfad
 
+Die [Human-Drill-Ausführungskarte](operations-acceptance/HUMAN-ON-CALL-EXECUTION.md)
+verbindet den bestehenden synthetischen Core mit einer später zu genehmigenden
+externen Kanalbindung. Trigger/Resolve und unabhängige Receipt-/Identity-/
+Incidentprüfung sind getrennte Gates. Die Evidence-Ergänzung versioniert diese
+Anforderungen separat; bestehendes v1-Basisschema und Runtime bleiben unverändert.
+
 Das [operative Abnahmepaket](operations-acceptance/README.md) beschreibt einen separat zu genehmigenden Non-Production-Observer und Provider-Adapter mit externem Receipt und authentifizierter menschlicher ACK. Dies ist ein Entwurf zur Freigabe, keine bereits getroffene Provider-/Deploymententscheidung. Bestehende Watchdog-/Mail-Runtime und akzeptierte technische Evidence bleiben unverändert.
 
 Der aktuelle technische Recovery-/Watchdog-Abnahmestand und die Grenzen der Integration sind in der [Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md) festgehalten. Die vorgeschlagene Operations-Architektur bleibt getrennt von der akzeptierten technischen Implementierung und wurde nicht in Runtime aus den Evidence-Branches integriert.

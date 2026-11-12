@@ -41,4 +41,11 @@ Der PagerDuty Events API v2 Adapter bleibt isoliert vorhanden. Seine Tests verwe
 
 ## Unveränderte Grenzen
 
+Für den [Human-Drill](HUMAN-ON-CALL-EXECUTION.md) sind externes Trigger/Resolve,
+authentifizierter Receipt/ACK und Incident-Readback gemeinsam erforderlich.
+Die Watchdog-CLI ist kein fertiger Drill-Runner: Sie liest GitHub und sendet nur
+bei Fehlern Trigger. Der optionale PagerDuty-Triggeradapter allein erfüllt das
+Resolve-Gate nicht. Vor Versand muss die konkrete Kanalbindung geprüft und
+genehmigt sein. Der lokale ACK-Audithelper authentifiziert keine Person.
+
 Der Workflow [.github/workflows/wal-independent-watchdog.yml](../../.github/workflows/wal-independent-watchdog.yml) und seine Schedule bleiben unverändert. Der Core-Test verwendet ausschließlich synthetic scope und Loopback. Kein echter externer Request, Production-Zugriff, Kundeninhalt, Hardware, IAM, Bucket-Policy, ContractUserId oder Staging-Recovery.

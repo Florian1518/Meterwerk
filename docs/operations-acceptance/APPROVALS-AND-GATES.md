@@ -59,3 +59,14 @@ Vertragliche RPO/RTO-Zahlen sind **NOT PROVIDED** und werden nicht aus diesen Te
 | C1 Review                        | Vollständige Evidence, Fehlerhistorie und unabhängiger Review je späterem Run                                          | PENDING je Run                                                            |
 
 Core Alerting kann PASS sein, während externe menschliche Reaktion sowie RPO/RTO offen bleiben. PagerDuty Provider Validation wird separat als `NOT PERFORMED` geführt und ist kein Core-Gate. Ein belegter Fehler bleibt FAILED; nicht ausgeführte/fehlende externe Evidence wird nicht als bestanden behauptet.
+
+## Konkrete Gates für den Human-Drill
+
+Die [Ausführungskarte](HUMAN-ON-CALL-EXECUTION.md) konkretisiert A1–A5/A8–A9:
+vor GO tatsächlichen Kanal, Empfänger/Backup, Versandauftrag für Trigger und
+Resolve, Eskalations-/Abbruchweg, UTC-Fenster, numerische Fristen, unabhängigen
+Observer/Reviewer und Evidence-Aufbewahrung genehmigen. Fehlende Kanalfähigkeit
+oder konkrete Bedienfolge ist NO-GO. Externer Resolve mit Human-Bestätigung und
+Nachweis genau eines Incidents ist Pflicht; der lokale N3-PASS ersetzt ihn nicht.
+Die zwölf HC-Gates im [Ergänzungsvertrag](HUMAN-ON-CALL-EVIDENCE.md) bleiben bis
+zur realen Ausführung PENDING/BLOCKED. Keine Freigabe oder SLA wird behauptet.

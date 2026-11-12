@@ -77,6 +77,58 @@ assert.equal(staging.measurements.operationalRpoTestTargetSeconds, 300);
 assert.equal(staging.measurements.operationalRtoTestTargetSeconds, 14400);
 assert.equal(staging.measurements.targetsAreContractual, false);
 
+// This validates only the committed blank preparation template, never a live run.
+const supplement = json(`${base}human-on-call-evidence-template.json`);
+assert.equal(supplement.schemaVersion, 1);
+assert.equal(supplement.recordKind, "HUMAN_ON_CALL_SUPPLEMENT_TEMPLATE");
+assert.equal(supplement.evidenceType, "operator preparation");
+assert.equal(supplement.executionStatus, "NOT_EXECUTED");
+assert.equal(supplement.result, "BLOCKED");
+for (const key of [
+  "runId",
+  "incidentKey",
+  "correlationId",
+  "baseEvidenceRef",
+  "planRevisionSha",
+  "candidateSha",
+])
+  assert.equal(supplement[key], null);
+for (const group of [
+  "binding",
+  "approvedTargetsMs",
+  "goDecision",
+  "metricsMs",
+  "cleanup",
+  "review",
+])
+  for (const value of Object.values(supplement[group]))
+    assert.equal(value, null);
+for (const key of [
+  "dispatchEvents",
+  "receiptEvents",
+  "humanEvents",
+  "escalationEvents",
+  "timingEvidence",
+  "gateResults",
+  "findings",
+])
+  assert.deepEqual(supplement[key], []);
+for (const [key, value] of Object.entries(supplement.resolve)) {
+  if (key === "result") assert.equal(value, "PENDING");
+  else if (key === "lateOrDuplicateMessageRefs") assert.deepEqual(value, []);
+  else assert.equal(value, null);
+}
+const drill = read(`${base}HUMAN-ON-CALL-EXECUTION.md`);
+for (const text of [
+  "PENDING REAL HUMAN DRILL",
+  "TEST / DRILL",
+  "KEINE PRODUCTION-STÖRUNG",
+  "critical/high",
+  "info/normal",
+  "TIMEOUT_UNKNOWN",
+])
+  assert.ok(drill.includes(text), `Missing drill boundary: ${text}`);
+
 const archive = "docs/acceptance/phase3-final/";
 const inventory = json(`${archive}SOURCE-INVENTORY.json`);
 for (const entry of inventory.files) {

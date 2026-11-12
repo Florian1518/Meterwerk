@@ -44,6 +44,11 @@ Die bestehenden Watchdog-Tests decken fünf isolierte Fehlerklassifikationen, si
 
 ## Verbleibende externe/operative Arbeit
 
+Der Human-Drill hat eine [konkrete Operator-Ausführungskarte](HUMAN-ON-CALL-EXECUTION.md)
+mit TEST-Trigger/Resolve, Eskalation und Fehlerfällen sowie eine
+[versionierte Evidence-Ergänzung](HUMAN-ON-CALL-EVIDENCE.md).
+Sie ist operator preparation, keine Ausführung oder Versandfreigabe.
+
 Die einzige verbindliche Restpunktliste und Reihenfolge stehen in der [Gesamtbewertung](ASSESSMENT.md). Konkrete Betreiberinputs und Freigaben stehen als Nächstes an; die Planerstellung ist abgeschlossen. Der separate externe Human-Drill kann unabhängig von DB-Recovery vorbereitet werden. Das [Staging-Runbook](STAGING-RECOVERY-RUNBOOK.md) beschreibt das Verfahren; seine Vorlage bleibt NOT_EXECUTED/BLOCKED.
 
 ## Grenzen und Validierung

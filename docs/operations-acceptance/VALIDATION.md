@@ -1,5 +1,37 @@
 # Lokale Prüfung der Operational-Acceptance-Konsolidierung
 
+## Ergänzung: Human-On-Call-Vorbereitung auf Basis 81d9948
+
+Keine Nachricht an einen externen Kanal versendet; kein externer Request.
+Geprüft wurden vorhandener Core/Watchdog-CLI, optionaler PagerDuty-Adapter,
+Workflow, Operations-/Architektur-/Acceptance-Dokumente und Evidence-Verträge.
+Ergänzt sind Operator-Ausführungskarte, TEST-Trigger/Resolve und ein separater
+versionierter Evidence-Vertrag mit leerer Vorlage. Alle operativen Statuswerte
+bleiben unverändert; Kanalanbindung und Versandfreigabe fehlen weiterhin.
+
+Lokale Ergebnisse dieser Ergänzung:
+
+- 83/83 bestehende Node-Tests für WAL/Watchdog, PagerDuty-Mocks, Recovery-Negativfälle,
+  PITR-Archiv und Staging-Preflight bestanden. Nur Loopback bzw. Mocks.
+- Reine Offline-Payloadprüfung gegen `classifyObservation`/`createNotification`:
+  STALE_PIPELINE-Grenze, zwei TEST-Kontexte unverändert unter 240 Zeichen,
+  Trigger critical/high, Resolve info/normal, derselbe Key. Nur In-Memory-Fixture,
+  kein Dispatch und kein Run-Evidence-Record.
+- Lokale Links: 123 Markdown-Dateien; Dokumentationsvalidierung: 13 Pflichtguides.
+- Status-/Templateprüfung inklusive neuer unausgeführter Ergänzung und
+  16 unveränderter Archivhashes bestanden.
+- Secret Scan: 0 Findings, 28 bekannte Demo-/Template-Werte; keine Git-Historie.
+- Prettier für alle geänderten/neuen Dateien, ESLint/Syntax für den erweiterten
+  Dokumentenprüfer sowie Git-Diff-/Whitespace-Prüfung bestanden.
+
+Die darunter genannten Prisma-/DR-Vitest-Ergebnisse gehören zur vorigen
+Konsolidierung und wurden für die reine Human-Drill-Dokumentation nicht erneut
+ausgeführt. Runtime, Workflow, bestehende Tests und Basis-/Staging-Vorlagen
+bleiben unverändert. Der Dokumentenprüfer prüft nur die eingecheckte leere Vorlage,
+nicht die Gültigkeit tatsächlicher Operatorruns oder Freigaben.
+
+## Historische Prüfung der Konsolidierung
+
 Stand: 12.11.2026 UTC. Ausgangsbasis `628a7257877385f69abbdd6b413aa7c5565176a9`.
 Alle Ergebnisse sind lokale Tests oder Offline-Prüfungen. Keine externen
 Requests, keine Staging-/Production-Änderung, kein Push oder Deployment.

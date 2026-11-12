@@ -107,6 +107,12 @@ Drill sind keine Voraussetzung für die hier begrenzte Non-Production-Abnahme.
 
 ## Empfohlene Abschlussreihenfolge
 
+Die Human-Drill-Restpunkte 14–16 sind in der
+[Ausführungskarte](HUMAN-ON-CALL-EXECUTION.md) konkretisiert: einschließlich
+verpflichtendem externem Resolve, menschlicher Resolve-Bestätigung und
+Incident-/Duplikatprüfung. Dies ist zusätzliche operator preparation;
+die oben genannten Statuswerte und fehlenden realen Nachweise bleiben unverändert.
+
 1. Identität und IAM-Prüfplan klären; Quelle/Ziel und Rechteumfang gemeinsam
    festlegen; realen befristeten Principal prüfen (1–5). Rechteprüfung hängt
    von den konkreten Ressourcen ab, nicht nur von einer ContractUserId.

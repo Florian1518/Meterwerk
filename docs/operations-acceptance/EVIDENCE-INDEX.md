@@ -7,6 +7,14 @@ Es werden keine neuen Run-/Evidence-IDs oder externen Nachweise erfunden.
 
 ## Kategorien und Leseregeln
 
+Human-Drill-Ergänzung auf Basis `81d9948`: [Ausführungskarte](HUMAN-ON-CALL-EXECUTION.md),
+[Ergänzungsvertrag](HUMAN-ON-CALL-EVIDENCE.md) und
+[leere Vorlage](human-on-call-evidence-template.json). Evidence Type:
+**operator preparation**; Status NOT_EXECUTED/BLOCKED für Ausführung.
+Validated Locally: Dokument-/Templateprüfung; Validated Externally: **Nein**.
+Remaining Requirement: konkrete genehmigte Kanalbindung und realer Human-Drill
+einschließlich Resolve/Incident-Readback gemäß zentraler Restpunktliste.
+
 | Evidence Type                | Bedeutung                                                                                                                |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | automated local test         | Automatisierte lokale Logik-/Guard-/Transportprüfung, ggf. Loopback; kein realer Betrieb                                 |
