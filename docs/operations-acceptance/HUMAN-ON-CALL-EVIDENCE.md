@@ -9,6 +9,52 @@ Die Ergänzung ändert nicht die geschlossene Schlüsselmenge des
 gemeinsam geprüft. Dokumentierter Vertrag, kein implementierter Runtime-Validator:
 gültiges JSON oder der lokale Dokumentencheck ist keine operative Validierung.
 
+## Implementierter lokaler Evidence-Vertrag v2
+
+Die [leere v1-Vorlage](human-on-call-evidence-template.json) bleibt unverändert.
+Der [Runner](../../scripts/oncall-drill.mjs) kopiert ihre Feldstruktur und erzeugt
+separat schemaVersion=2, recordKind=HUMAN_ON_CALL_LOCAL_VALIDATION,
+evidenceType=synthetic test, mode=DRY_RUN, synthetic=true, real=false.
+executionStatus ist NOT_EXECUTED/RUNNING/COMPLETED/ABORTED; result ist
+NOT_EXECUTED/PASS/FAIL. PASS bedeutet ausschließlich lokale Softwarevalidierung.
+Der v1-Vertrag für echte Human-Runs unten wird dadurch weder gelockert noch erfüllt.
+
+Zusätzliche Felder: provider, providerScope, environment, requestedMode, timestamps, phases,
+errors, localTargetsMs und operationalStatuses. runId ist die Drill-ID;
+incidentKey=correlationId ist der stabile Correlation-Key. timestamps enthält
+triggerAtUtc, deliveryAtUtc, humanReceiptAtUtc, acknowledgedAtUtc,
+diagnosisAtUtc/responseAtUtc (optional), resolveAtUtc und resolveReceiptAtUtc.
+Alle erfassten Zeiten sind UTC mit Millisekunden; unbekannte Werte bleiben null.
+metricsMs enthält berechnete lokale Intervalle; keine SLA-/RPO-/RTO-Messung.
+
+Lokale Eventerweiterungen: receiptEvents.verificationMethod=LOCAL_HTTP_READBACK;
+humanEvents.ackKind=synthetic_human_ack und
+recordingMethod=operator_recorded_acknowledgement. Identity-Evidence bleibt null.
+Provider-Readback beweist nur lokalen Empfang; niemals menschlichen Empfang.
+resolve.searchScopeRef ist ausschließlich der Receiverprozess mit genau einem
+Vorgang für den Key. Keine Behauptung über eine externe Incident-Suche.
+Alle Freigaben, echte Gate-Reviews, Resolve-Human-Bestätigung und externe
+Belegreferenzen bleiben leer. localTargetsMs ist ausdrücklich keine Freigabe:
+Standard lokale ACK-Frist 300000 ms, Operationstimeout 3000 ms (max. 30000 ms).
+
+validateLocalEvidence() validiert ausschließlich vollständiges lokales PASS:
+Phasenfolge, beide Dispatches/Receipts, Severity, Aktion/Key, Human-Ereignisse,
+UTC-Reihenfolge, ACK-Frist, Incidentbindung, unveränderte operative Statuswerte.
+Manipulierte/unvollständige Evidence wird abgewiesen. Fehlerrecords bleiben FAIL
+mit geschlossenen redigierten Codes, ohne Rohantworten oder Exceptions. Auch
+TIMEOUT_UNKNOWN bleibt erhalten; es erfolgt kein automatischer Wiederholungsversuch.
+Ein fehlgeschlagener Run wird durch Abruf von runner.evidence gesichert; die CLI
+schreibt ihn im finally-Block. Audit-Ausfall stoppt weitere Dispatches; ein nicht
+schreibbarer Evidence-Store kann keine dauerhafte Sicherung garantieren.
+
+Audit schreibt DRILL_PHASE_STARTED/COMPLETED, DRILL_DISPATCH_ATTEMPT/RESULT,
+DRILL_PROVIDER_RECEIPT, DRILL_HUMAN_ACK und DRILL_FAILED über appendAudit. Der Receiver schreibt separat
+seine tatsächlichen lokalen Empfangsereignisse. Die CLI ergänzt networkGuard-
+Zähler. Dateien bleiben unter .local/oncall-drill; sie werden nicht hochgeladen.
+Diese lokalen Artefakte sind keine signierte/manipulationssichere Human-Evidence.
+Für reale Evidenz gelten weiterhin sämtliche untenstehenden v1-Gates, sichere
+Aufbewahrung, Identitätsprüfung, unabhängige Beobachtung und Review.
+
 ## Vorlage und tatsächlicher Run
 
 Vorlage bleibt `HUMAN_ON_CALL_SUPPLEMENT_TEMPLATE`, `operator preparation`,

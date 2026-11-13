@@ -74,7 +74,9 @@
     "docs:validate": "node scripts/docs-validation.mjs",
     "acceptance:software": "node scripts/software-acceptance.mjs",
     "dr:regression": "vitest run tests/disaster-recovery.test.ts tests/dr-recovery.test.ts tests/backup.test.ts",
-    "test:recovery": "node --test tests/recovery-negative-result.test.mjs tests/pitr-archive.test.mjs tests/staging-recovery-preflight.test.mjs && pnpm dr:regression"
+    "test:recovery": "node --test tests/recovery-negative-result.test.mjs tests/pitr-archive.test.mjs tests/staging-recovery-preflight.test.mjs && pnpm dr:regression",
+    "drill:oncall": "node scripts/oncall-drill-cli.mjs",
+    "drill:oncall:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-drill.test.mjs && node scripts/oncall-drill-cli.mjs --validate-local"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

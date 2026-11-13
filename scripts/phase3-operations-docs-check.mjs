@@ -8,6 +8,13 @@ const read = (path) => readFileSync(path, "utf8").replace(/^\uFEFF/, "");
 const json = (path) => JSON.parse(read(path));
 const base = "docs/operations-acceptance/";
 const assessment = read(`${base}ASSESSMENT.md`);
+assert.ok(assessment.includes("HUMAN ON-CALL DRILL RUNNER: LOCALLY VALIDATED"));
+const scripts = json("package.json").scripts;
+assert.equal(scripts["drill:oncall"], "node scripts/oncall-drill-cli.mjs");
+assert.equal(
+  scripts["drill:oncall:validate"],
+  "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-drill.test.mjs && node scripts/oncall-drill-cli.mjs --validate-local",
+);
 for (const [item, status] of [
   ["PHASE 3 TECHNICAL ACCEPTANCE", "CLOSED"],
   ["PHASE 3 OPERATIONAL PREPARATION", "READY"],
@@ -119,6 +126,19 @@ for (const [key, value] of Object.entries(supplement.resolve)) {
   else assert.equal(value, null);
 }
 const drill = read(`${base}HUMAN-ON-CALL-EXECUTION.md`);
+for (const text of [
+  "DRILL MODE: DRY_RUN",
+  "synthetic_human_ack",
+  "LIVE_PROVIDER_NOT_IMPLEMENTED",
+  "RESOLVE_RECEIPT",
+  "EVIDENCE_FINALIZATION",
+])
+  assert.ok(drill.includes(text), `Missing runner boundary: ${text}`);
+assert.ok(
+  read(`${base}HUMAN-ON-CALL-EVIDENCE.md`).includes(
+    "HUMAN_ON_CALL_LOCAL_VALIDATION",
+  ),
+);
 for (const text of [
   "PENDING REAL HUMAN DRILL",
   "TEST / DRILL",

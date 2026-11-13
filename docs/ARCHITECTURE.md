@@ -1,5 +1,25 @@
 # Architektur und Anforderungen
 
+## Offline Human-On-Call Drill Runner
+
+Die operativen Node-ESM-Werkzeuge bleiben außerhalb des Next.js-Requestpfads.
+[OnCallDrill](../scripts/oncall-drill.mjs) orchestriert die vorhandenen
+createNotification/dispatchNotification/appendAudit-Funktionen; keine zweite
+Alerting-Pipeline und kein Zugriff auf fachliche Daten, Sitzungen oder Datenbanken.
+Der [Loopback-Provider](../scripts/oncall-local-provider.mjs) verwendet den
+bestehenden HTTP-Receiver mit zusätzlichem Incidentregister und Readback.
+Dry-Run ist Standard; ausschließlich explizite lokale Simulation darf den
+127.0.0.1-Receiver ansprechen. Ein separater Validierungs-Preload blockiert
+nichtlokale HTTP/TCP/TLS/DNS/UDP-Verbindungen und Redirects. Es gibt keinen
+externen Live-Provider im Runner. Der optionale PagerDuty-Trigger bleibt erhalten.
+
+Die Phasenmaschine speichert Attempt-Audit vor Transport, korreliert Trigger und
+Resolve und trennt Provider-Receipt, synthetischen Human-ACK und Operator-Erfassung.
+Fehler bleiben terminal; keine Retries/Resume oder implizite Recovery. Lokale
+Evidence v2 erweitert die unveränderte v1-Vorlage ohne deren reale Gates zu
+bestehen. Details: [Ausführung](operations-acceptance/HUMAN-ON-CALL-EXECUTION.md)
+und [Evidence-Vertrag](operations-acceptance/HUMAN-ON-CALL-EVIDENCE.md).
+
 Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
 
 ## Vorgeschlagener operativer Notification-Pfad

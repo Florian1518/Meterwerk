@@ -10,6 +10,101 @@ Core Alerting bleibt PASSED nur im lokalen/synthetischen Scope. Kein Versandauft
 [Ergänzungsvorlage](human-on-call-evidence-template.json) ·
 [Ergänzungsvertrag](HUMAN-ON-CALL-EVIDENCE.md)
 
+## Lokaler Drill-Runner (Software capability, 13.11.2026 UTC)
+
+[Runner](../../scripts/oncall-drill.mjs), [CLI](../../scripts/oncall-drill-cli.mjs),
+[lokaler Provider](../../scripts/oncall-local-provider.mjs) und der erweiterte
+[bestehende Receiver](../../scripts/synthetic-webhook-receiver.mjs) nutzen
+createNotification, dispatchNotification und appendAudit aus dem Watchdog.
+Der Watchdog-CLI und seine GitHub-Abfrage werden nicht gestartet.
+
+```sh
+pnpm drill:oncall
+pnpm drill:oncall:validate
+```
+
+Der erste Befehl meldet **DRILL MODE: DRY_RUN**, NOT_EXECUTED und startet keinen
+Receiver. Der zweite führt die Runner-Tests und anschließend ausschließlich
+Trigger → lokales Readback → synthetic_human_ack → Resolve → lokales Readback
+mit einem neuen Key aus. Er bleibt DRY_RUN; nur die ausdrücklich angeforderte
+lokale Simulation versendet HTTP an einen eigens gestarteten 127.0.0.1-Receiver.
+Ohne Paketmanager sind dieselben lokalen Befehle verfügbar:
+
+```sh
+node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-drill.test.mjs
+node scripts/oncall-drill-cli.mjs --validate-local
+```
+
+Keine Paketinstallation nötig. CLI akzeptiert ausschließlich --validate-local;
+Live-, Endpoint-, Empfänger- und Konfigurationsargumente werden abgewiesen.
+Environment-Variablen aktivieren keinen Live-Modus und liefern keine Credentials.
+Artefakte: .local/oncall-drill/local-&lt;UUID&gt;/ mit audit.jsonl, receiver.jsonl und
+evidence.json. Der Lauf verwendet einen neuen Run/Key und überschreibt keinen
+Auditpfad. Lokaler Fehler: Exit 1, FAIL-Evidence; keine automatischen Retries.
+
+Zustände: PRECHECK → TRIGGER → DELIVERY_RECEIPT → HUMAN_ACK → RESOLVE →
+RESOLVE_RECEIPT → EVIDENCE_FINALIZATION → COMPLETED. Jeder Schritt schreibt
+vorher/nachher Audit; Fehler führen terminal zu FAILED/ABORTED mit Fehlercode.
+Ein TIMEOUT_UNKNOWN bedeutet unklare Zustellung, nicht sichere Nichtzustellung.
+Es gibt keinen automatischen Wiederanlauf und keinen Resolve nach einem Fehler.
+Bei lokalem Fehler wird der isolierte Receiver beendet; externe Cleanup-Kommunikation
+wird nicht implementiert oder ausgelöst.
+
+### Provider-Vertrag und kontrollierter Operator-Schritt
+
+| Funktion                         | Lokaler Provider | Bedeutung                                                               |
+| -------------------------------- | ---------------- | ----------------------------------------------------------------------- |
+| trigger(payload, {signal})       | ja               | Bestehender Envelope; critical/high; Annahme noch kein Human-Receipt    |
+| getReceipt(key, {signal})        | ja               | Separates Readback vom lokalen Receiver, Key/Aktion/Incident/UTC prüfen |
+| acknowledge()                    | nein             | capabilities.acknowledge=false; keine Provider-ACK vortäuschen          |
+| resolve(payload, {signal})       | ja               | info/normal, gleicher Key; unbekannte/geschlossene Keys abweisen        |
+| getResolveReceipt(key, {signal}) | ja               | Readback desselben Incidents; kein zweiter Vorgang                      |
+
+Provider-Receipt enthält accepted, correlationId, incidentKey, eventAction,
+receivedAt, providerIncidentRef, incidentCount und evidenceType. Die vier
+Pflichtfunktionen müssen in capabilities und als Methoden vorhanden sein.
+Der Runner ist vom Transport getrennt und erlaubt ausschließlich Scope loopback;
+die CLI bindet ausschließlich den eingebauten local-http-Provider. Die interne
+providerIncidentRef darf vom Correlation-Key abweichen, muss aber bei Trigger und
+Resolve identisch sein. Andere Providerverträge werden nur offline mit Fixtures
+geprüft. PagerDuty bleibt separat optional und trigger-only, ohne vollständige
+Resolve-/Readback-/Human-ACK-Fähigkeit und ohne Aufruf durch diesen Runner.
+
+Die schrittweise API hält nach deliveryReceipt() bei HUMAN_ACK an. Ein Operator
+bestätigt über humanAck(input) den Receipt (receiptConfirmed), denselben
+correlationKey, actorRef, evidenceRef, receiptAtUtc und acknowledgedAtUtc.
+Optional: diagnosisAtUtc und responseAtUtc. UTC, Reihenfolge und ACK-Frist werden
+geprüft; verspätete Beobachtungen bleiben als FAIL erhalten. Providerannahme,
+menschlicher Empfang und ACK sind getrennt. Die lokale Implementierung akzeptiert
+nur kind=synthetic_human_ack und markiert recordingMethod=operator_recorded_acknowledgement.
+Das authentifiziert keine Person. Für einen echten Drill muss ein genehmigter
+Operator-/Identitätskanal diesen Schritt anbinden; lokale Eingaben dürfen nicht
+als reale ACK umetikettiert werden. Die CLI simuliert diesen Schritt automatisch.
+
+### Grenzen und spätere Live-Anbindung
+
+LIVE erfordert gleichzeitig liveDrill=true und eine approval-Bindung mit
+passendem provider, channelRef, recipientRef und sendApprovalRef. Fehlt eine
+Voraussetzung: LIVE_APPROVAL_REQUIRED vor Provideraufruf. Auch vollständige
+Deklarationen führen derzeit zu LIVE_PROVIDER_NOT_IMPLEMENTED. Diese Version
+liefert keinen ausführbaren externen Versandpfad. Freigabereferenzen
+allein sind keine verifizierten Freigaben. Vor einem späteren Live-Release müssen
+konkreter Adapter, authentifizierte Approval-/Empfängerbindung, Zeitfenster,
+Identitäts-/Receipt-Nachweise und Abbruch-/Cleanup-Pfad geprüft und implementiert
+werden. PagerDuty ist dabei keine Voraussetzung; IONOS ist keine Abhängigkeit.
+
+Die lokale Kette belegt Softwarefähigkeit, keine Heartbeat-Injektion, unabhängige
+Healthy-Beobachtung, tatsächliche Diagnose/Reparatur, externe Zustellung oder
+Human-Response. Der dokumentierte reale Ablauf unten bleibt vollständig nötig.
+Der Receiver hält Incidentzustand pro Prozess; keine persistente Deduplizierung
+über Neustarts. Keine Wiederaufnahme eines unterbrochenen Runs; neuer Run/Key.
+
+**HUMAN ON-CALL DRILL RUNNER: LOCALLY VALIDATED**
+
+**HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL**
+
+**PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION**
+
 ## Zweck, Scope und technische Grenze
 
 Zu prüfen: isolierter Fehler → Meterwerk-Klassifikation → externer Kanal →

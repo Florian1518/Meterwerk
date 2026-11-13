@@ -1,5 +1,14 @@
 # Meterwerk
 
+## Human-On-Call-Drill lokal validieren
+
+Mit bereits installierten Abhängigkeiten: pnpm drill:oncall meldet DRY_RUN ohne
+Versand. pnpm drill:oncall:validate führt die Offline-Tests und die vollständige
+Loopback-Trigger/Receipt/ACK/Resolve-Kette aus. Keine Secrets oder Providerkonten
+nötig. Evidence bleibt unter .local/oncall-drill. Nur synthetic_human_ack;
+kein externer Human-Drill, kein ausführbarer Live-Modus.
+[Bedienung und Grenzen](docs/operations-acceptance/HUMAN-ON-CALL-EXECUTION.md).
+
 ## Phase 2: Release Supply Chain
 
 Der manuelle Releaseworkflow verwendet einen gemeinsamen Build-/Publishpfad mit

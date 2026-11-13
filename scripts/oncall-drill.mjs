@@ -1,0 +1,621 @@
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { createHash } from "node:crypto";
+import { appendAudit, createNotification } from "./wal-watchdog.mjs";
+
+export const PHASES = Object.freeze([
+  "PRECHECK",
+  "TRIGGER",
+  "DELIVERY_RECEIPT",
+  "HUMAN_ACK",
+  "RESOLVE",
+  "RESOLVE_RECEIPT",
+  "EVIDENCE_FINALIZATION",
+]);
+export const STATUS = Object.freeze({
+  human: "HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL",
+  operational: "PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION",
+});
+const id = (value) =>
+  typeof value === "string" && /^[A-Za-z0-9._:-]{1,120}$/.test(value);
+const utc = (value) =>
+  typeof value === "string" &&
+  /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
+  Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString() === value;
+const fail = (code) => {
+  throw new Error(code);
+};
+const codes = new Set([
+  "PROVIDER_UNCONFIGURED",
+  "LIVE_APPROVAL_REQUIRED",
+  "LIVE_PROVIDER_NOT_IMPLEMENTED",
+  "INVALID_MODE",
+  "INVALID_CONFIGURATION",
+  "INVALID_CORRELATION_KEY",
+  "INVALID_SEVERITY",
+  "INVALID_TRANSITION",
+  "LOCAL_PROVIDER_REQUIRED",
+  "PROVIDER_CAPABILITY_MISSING",
+  "TRIGGER_FAILED",
+  "RESOLVE_FAILED",
+  "TIMEOUT_UNKNOWN",
+  "RECEIPT_MISSING",
+  "RECEIPT_INVALID",
+  "CORRELATION_MISMATCH",
+  "HUMAN_ACK_MISSING",
+  "HUMAN_ACK_INVALID",
+  "HUMAN_ACK_LATE",
+  "EVIDENCE_INCOMPLETE",
+  "INVALID_CLOCK",
+  "AUDIT_UNAVAILABLE",
+]);
+const safeCode = (error) =>
+  codes.has(error?.message) ? error.message : "PROVIDER_OPERATION_FAILED";
+
+export function checkPreconditions(config, provider) {
+  const mode = config.mode ?? "DRY_RUN";
+  if (!["DRY_RUN", "LIVE"].includes(mode)) fail("INVALID_MODE");
+  if (mode === "LIVE") {
+    const a = config.approval;
+    if (
+      config.liveDrill !== true ||
+      !a ||
+      a.provider !== provider?.id ||
+      !id(a.channelRef) ||
+      !id(a.recipientRef) ||
+      !id(a.sendApprovalRef)
+    )
+      fail("LIVE_APPROVAL_REQUIRED");
+    // Necessary approvals are not sufficient: no reviewed external binding yet.
+    fail("LIVE_PROVIDER_NOT_IMPLEMENTED");
+  }
+  if (
+    !id(config.drillId) ||
+    config.environment !== "synthetic" ||
+    !Number.isSafeInteger(config.timeoutMs) ||
+    config.timeoutMs < 1 ||
+    config.timeoutMs > 30000 ||
+    !Number.isSafeInteger(config.ackDeadlineMs) ||
+    config.ackDeadlineMs < 1
+  )
+    fail("INVALID_CONFIGURATION");
+  if (!id(config.correlationKey)) fail("INVALID_CORRELATION_KEY");
+  if (config.severity !== "critical" || config.priority !== "high")
+    fail("INVALID_SEVERITY");
+  if (!provider) fail("PROVIDER_UNCONFIGURED");
+  if (provider.scope !== "loopback" || !id(provider.id))
+    fail("LOCAL_PROVIDER_REQUIRED");
+  for (const [capability, method] of [
+    ["trigger", "trigger"],
+    ["receipt", "getReceipt"],
+    ["resolve", "resolve"],
+    ["resolveReceipt", "getResolveReceipt"],
+  ]) {
+    if (
+      provider.capabilities?.[capability] !== true ||
+      typeof provider[method] !== "function"
+    )
+      fail("PROVIDER_CAPABILITY_MISSING");
+  }
+}
+
+// Local validation schema v2: preserves the blank v1 supplement fields while
+// adding explicit synthetic scope. It cannot validate a real human drill.
+export function validateLocalEvidence(e) {
+  if (
+    !e ||
+    !e.timestamps ||
+    !e.resolve ||
+    !e.operationalStatuses ||
+    ![
+      e.phases,
+      e.dispatchEvents,
+      e.receiptEvents,
+      e.humanEvents,
+      e.errors,
+    ].every(Array.isArray)
+  )
+    fail("EVIDENCE_INCOMPLETE");
+  if (
+    e.schemaVersion !== 2 ||
+    e.recordKind !== "HUMAN_ON_CALL_LOCAL_VALIDATION" ||
+    e.mode !== "DRY_RUN" ||
+    e.synthetic !== true ||
+    e.real !== false ||
+    e.evidenceType !== "synthetic test" ||
+    e.environment !== "synthetic" ||
+    !id(e.provider) ||
+    e.providerScope !== "loopback" ||
+    !id(e.runId) ||
+    e.incidentKey !== e.correlationId ||
+    !id(e.incidentKey) ||
+    e.operationalStatuses?.human !== STATUS.human ||
+    e.operationalStatuses?.operational !== STATUS.operational
+  )
+    fail("EVIDENCE_INCOMPLETE");
+  if (e.result !== "PASS" || e.executionStatus !== "COMPLETED")
+    fail("EVIDENCE_INCOMPLETE");
+  const times = [
+    "triggerAtUtc",
+    "deliveryAtUtc",
+    "humanReceiptAtUtc",
+    "acknowledgedAtUtc",
+    "resolveAtUtc",
+    "resolveReceiptAtUtc",
+  ].map((key) => e.timestamps[key]);
+  if (
+    times.some((t) => !utc(t)) ||
+    times.some((t, i) => i > 0 && Date.parse(t) < Date.parse(times[i - 1]))
+  )
+    fail("EVIDENCE_INCOMPLETE");
+  if (
+    e.phases.length !== PHASES.length ||
+    e.phases.some((p, i) => p.phase !== PHASES[i] || p.result !== "PASS") ||
+    e.dispatchEvents.length !== 2 ||
+    e.receiptEvents.length !== 2 ||
+    e.humanEvents.filter((h) => h.event === "ACK").length !== 1 ||
+    !e.humanEvents.some((h) => h.event === "SEEN") ||
+    e.humanEvents.some(
+      (h) =>
+        h.ackKind !== "synthetic_human_ack" ||
+        !id(h.actorRef) ||
+        !id(h.evidenceRef),
+    ) ||
+    [...e.dispatchEvents, ...e.receiptEvents, ...e.humanEvents].some(
+      (v) => v.correlationId !== e.correlationId,
+    ) ||
+    e.resolve.sameIncidentVerified !== true ||
+    e.resolve.additionalIncidentCount !== 0 ||
+    e.resolve.triggerProviderIncidentRef !==
+      e.resolve.resolveProviderIncidentRef ||
+    !id(e.resolve.triggerProviderIncidentRef) ||
+    e.errors.length !== 0
+  )
+    fail("EVIDENCE_INCOMPLETE");
+  for (const [index, action, severity, priority, sentField, receiptField] of [
+    [0, "TRIGGER", "critical", "high", "triggerAtUtc", "deliveryAtUtc"],
+    [1, "RESOLVE", "info", "normal", "resolveAtUtc", "resolveReceiptAtUtc"],
+  ]) {
+    const d = e.dispatchEvents[index],
+      r = e.receiptEvents[index];
+    if (
+      d.action !== action ||
+      d.attempt !== 1 ||
+      d.outcome !== "ACCEPTED" ||
+      d.severity !== severity ||
+      d.priority !== priority ||
+      d.testLabelVerified !== true ||
+      !/^[a-f0-9]{64}$/.test(d.payloadSha256) ||
+      !utc(d.providerAcceptedAtUtc) ||
+      d.dispatchedAtUtc !== e.timestamps[sentField] ||
+      r.receivedAtUtc !== e.timestamps[receiptField] ||
+      r.action !== action ||
+      r.verified !== true ||
+      r.verificationMethod !== "LOCAL_HTTP_READBACK" ||
+      r.providerIncidentRef !== e.resolve.triggerProviderIncidentRef ||
+      !utc(r.capturedAtUtc) ||
+      !id(r.evidenceRef)
+    )
+      fail("EVIDENCE_INCOMPLETE");
+  }
+  for (const [event, field] of [
+    ["SEEN", "humanReceiptAtUtc"],
+    ["ACK", "acknowledgedAtUtc"],
+  ]) {
+    const entries = e.humanEvents.filter((h) => h.event === event);
+    if (
+      entries.length !== 1 ||
+      entries[0].occurredAtUtc !== e.timestamps[field] ||
+      !utc(entries[0].capturedAtUtc) ||
+      entries[0].recordingMethod !== "operator_recorded_acknowledgement"
+    )
+      fail("EVIDENCE_INCOMPLETE");
+  }
+  if (
+    !Number.isSafeInteger(e.localTargetsMs?.receiptToAcknowledgement) ||
+    e.localTargetsMs.receiptToAcknowledgement <= 0 ||
+    Date.parse(e.timestamps.acknowledgedAtUtc) -
+      Date.parse(e.timestamps.deliveryAtUtc) >
+      e.localTargetsMs.receiptToAcknowledgement
+  )
+    fail("EVIDENCE_INCOMPLETE");
+  return true;
+}
+
+export class OnCallDrill {
+  #config;
+  #provider;
+  #auditPath;
+  #now;
+  #e;
+  #index = 0;
+  #busy = false;
+  #failed = false;
+  constructor(
+    config,
+    { provider, auditPath, now = () => new Date().toISOString() } = {},
+  ) {
+    this.#config = structuredClone({
+      mode: "DRY_RUN",
+      environment: "synthetic",
+      severity: "critical",
+      priority: "high",
+      timeoutMs: 3000,
+      ackDeadlineMs: 300000,
+      ...config,
+    });
+    this.#provider = provider;
+    this.#auditPath = auditPath;
+    this.#now = now;
+    const template = JSON.parse(
+      readFileSync(
+        new URL(
+          "../docs/operations-acceptance/human-on-call-evidence-template.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    this.#e = {
+      ...template,
+      schemaVersion: 2,
+      recordKind: "HUMAN_ON_CALL_LOCAL_VALIDATION",
+      evidenceType: "synthetic test",
+      mode: "DRY_RUN",
+      synthetic: true,
+      real: false,
+      requestedMode: ["DRY_RUN", "LIVE"].includes(this.#config.mode)
+        ? this.#config.mode
+        : "INVALID",
+      environment: "synthetic",
+      provider: id(provider?.id) ? provider.id : null,
+      providerScope: provider?.scope === "loopback" ? "loopback" : null,
+      runId: id(config.drillId) ? config.drillId : null,
+      correlationId: id(config.correlationKey) ? config.correlationKey : null,
+      incidentKey: id(config.correlationKey) ? config.correlationKey : null,
+      executionStatus: "NOT_EXECUTED",
+      result: "NOT_EXECUTED",
+      timestamps: {
+        triggerAtUtc: null,
+        deliveryAtUtc: null,
+        humanReceiptAtUtc: null,
+        acknowledgedAtUtc: null,
+        diagnosisAtUtc: null,
+        responseAtUtc: null,
+        resolveAtUtc: null,
+        resolveReceiptAtUtc: null,
+      },
+      phases: [],
+      errors: [],
+      operationalStatuses: { ...STATUS },
+      localTargetsMs: {
+        receiptToAcknowledgement: Number.isSafeInteger(
+          this.#config.ackDeadlineMs,
+        )
+          ? this.#config.ackDeadlineMs
+          : null,
+      },
+    };
+    try {
+      mkdirSync(dirname(auditPath), { recursive: true });
+      writeFileSync(auditPath, "", { flag: "wx", mode: 0o600 });
+    } catch {
+      fail("AUDIT_UNAVAILABLE");
+    }
+  }
+  get evidence() {
+    return structuredClone(this.#e);
+  }
+  get phase() {
+    return this.#failed ? "FAILED" : (PHASES[this.#index] ?? "COMPLETED");
+  }
+  #time() {
+    const t = this.#now();
+    if (!utc(t)) fail("INVALID_CLOCK");
+    return t;
+  }
+  #audit(record) {
+    try {
+      appendAudit(this.#auditPath, {
+        runId: this.#e.runId,
+        correlationId: this.#e.correlationId,
+        ...record,
+      });
+    } catch {
+      fail("AUDIT_UNAVAILABLE");
+    }
+  }
+  async #step(phase, action) {
+    // Concurrent calls are rejected without corrupting an in-flight audit.
+    if (this.#busy) fail("INVALID_TRANSITION");
+    this.#busy = true;
+    try {
+      if (this.#failed || this.phase !== phase) fail("INVALID_TRANSITION");
+      this.#audit({ type: "DRILL_PHASE_STARTED", phase, atUtc: this.#time() });
+      await action();
+      const record = { phase, result: "PASS", atUtc: this.#time() };
+      this.#audit({ type: "DRILL_PHASE_COMPLETED", ...record });
+      this.#e.phases.push(record);
+      this.#index++;
+    } catch (error) {
+      this.#failed = true;
+      this.#e.executionStatus = "ABORTED";
+      this.#e.result = "FAIL";
+      const record = { phase, code: safeCode(error) };
+      this.#e.errors.push(record);
+      this.#audit({ type: "DRILL_FAILED", ...record });
+      throw new Error(record.code);
+    } finally {
+      this.#busy = false;
+    }
+    return this.evidence;
+  }
+  async #call(method, value) {
+    const controller = new AbortController();
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.resolve().then(() =>
+          this.#provider[method](value, { signal: controller.signal }),
+        ),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            reject(new Error("TIMEOUT_UNKNOWN"));
+          }, this.#config.timeoutMs);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  precheck() {
+    return this.#step("PRECHECK", () => {
+      checkPreconditions(this.#config, this.#provider);
+    });
+  }
+  async trigger() {
+    return this.#step("TRIGGER", async () => {
+      if (this.#config.localValidation !== true) fail("INVALID_CONFIGURATION");
+      this.#e.executionStatus = "RUNNING";
+      await this.#dispatch("trigger");
+    });
+  }
+  async #dispatch(action) {
+    const at = this.#time();
+    const payload = createNotification({
+      timestamp: at,
+      classification: "STALE_PIPELINE",
+      correlationId: this.#config.correlationKey,
+      eventAction: action,
+      context:
+        "TEST/DRILL ONLY. Local synthetic validation. No real Production incident.",
+    });
+    const event = {
+      action: action.toUpperCase(),
+      attempt: 1,
+      correlationId: payload.correlationId,
+      dispatchedAtUtc: at,
+      payloadSha256: createHash("sha256")
+        .update(JSON.stringify(payload))
+        .digest("hex"),
+      routeRef: "local-loopback",
+      recipientSetRef: "synthetic-receiver",
+      severity: payload.severity,
+      priority: payload.priority,
+      testLabelVerified: true,
+      egressEvidenceRef: null,
+      providerAcceptedAtUtc: null,
+      providerMessageRef: null,
+      providerIncidentRef: null,
+      outcome: "PENDING",
+      evidenceRef: `local:${action}`,
+    };
+    this.#e.dispatchEvents.push(event);
+    this.#e.timestamps[action === "trigger" ? "triggerAtUtc" : "resolveAtUtc"] =
+      at;
+    this.#audit({ type: "DRILL_DISPATCH_ATTEMPT", ...event });
+    try {
+      await this.#call(action, payload);
+      event.outcome = "ACCEPTED";
+      event.providerAcceptedAtUtc = this.#time();
+    } catch (error) {
+      event.outcome =
+        error?.message === "TIMEOUT_UNKNOWN" ? "TIMEOUT_UNKNOWN" : "FAILED";
+      if (error?.message === "TIMEOUT_UNKNOWN") throw error;
+      fail(action === "trigger" ? "TRIGGER_FAILED" : "RESOLVE_FAILED");
+    } finally {
+      this.#audit({ type: "DRILL_DISPATCH_RESULT", ...event });
+    }
+  }
+  async #receipt(action) {
+    const receipt = await this.#call(
+      action === "trigger" ? "getReceipt" : "getResolveReceipt",
+      this.#config.correlationKey,
+    );
+    if (!receipt) fail("RECEIPT_MISSING");
+    if (
+      receipt.correlationId !== this.#config.correlationKey ||
+      receipt.incidentKey !== this.#config.correlationKey ||
+      (action === "resolve" &&
+        receipt.providerIncidentRef !==
+          this.#e.receiptEvents[0].providerIncidentRef)
+    )
+      fail("CORRELATION_MISMATCH");
+    const dispatch = this.#e.dispatchEvents.find(
+      (e) => e.action === action.toUpperCase(),
+    );
+    if (
+      receipt.accepted !== true ||
+      !id(receipt.providerIncidentRef) ||
+      receipt.eventAction !== action ||
+      !utc(receipt.receivedAt) ||
+      receipt.incidentCount !== 1 ||
+      receipt.evidenceType !== "local_provider_receipt" ||
+      Date.parse(receipt.receivedAt) < Date.parse(dispatch.dispatchedAtUtc) ||
+      Date.parse(receipt.receivedAt) > Date.parse(this.#time())
+    )
+      fail("RECEIPT_INVALID");
+    this.#e.receiptEvents.push({
+      action: action.toUpperCase(),
+      correlationId: receipt.correlationId,
+      providerMessageRef: null,
+      providerIncidentRef: receipt.providerIncidentRef,
+      receiptPointRef: "local-loopback",
+      receivedAtUtc: receipt.receivedAt,
+      capturedAtUtc: this.#time(),
+      verificationMethod: "LOCAL_HTTP_READBACK",
+      verified: true,
+      evidenceRef: `local:${action}:receipt`,
+    });
+    this.#e.timestamps[
+      action === "trigger" ? "deliveryAtUtc" : "resolveReceiptAtUtc"
+    ] = receipt.receivedAt;
+    this.#audit({
+      type: "DRILL_PROVIDER_RECEIPT",
+      ...this.#e.receiptEvents.at(-1),
+    });
+    return receipt;
+  }
+  deliveryReceipt() {
+    return this.#step("DELIVERY_RECEIPT", () => this.#receipt("trigger"));
+  }
+  humanAck(input) {
+    return this.#step("HUMAN_ACK", () => {
+      if (!input) fail("HUMAN_ACK_MISSING");
+      const {
+        correlationKey,
+        kind,
+        actorRef,
+        evidenceRef,
+        receiptConfirmed,
+        receiptAtUtc,
+        acknowledgedAtUtc,
+        diagnosisAtUtc,
+        responseAtUtc,
+      } = input;
+      if (correlationKey !== this.#config.correlationKey)
+        fail("CORRELATION_MISMATCH");
+      if (
+        kind !== "synthetic_human_ack" ||
+        receiptConfirmed !== true ||
+        !id(actorRef) ||
+        !id(evidenceRef) ||
+        !utc(receiptAtUtc) ||
+        !utc(acknowledgedAtUtc) ||
+        Date.parse(receiptAtUtc) <
+          Date.parse(this.#e.timestamps.deliveryAtUtc) ||
+        Date.parse(acknowledgedAtUtc) < Date.parse(receiptAtUtc) ||
+        Date.parse(acknowledgedAtUtc) > Date.parse(this.#time())
+      )
+        fail("HUMAN_ACK_INVALID");
+      for (const t of [diagnosisAtUtc, responseAtUtc])
+        if (
+          t !== undefined &&
+          (!utc(t) ||
+            Date.parse(t) < Date.parse(acknowledgedAtUtc) ||
+            Date.parse(t) > Date.parse(this.#time()))
+        )
+          fail("HUMAN_ACK_INVALID");
+      Object.assign(this.#e.timestamps, {
+        humanReceiptAtUtc: receiptAtUtc,
+        acknowledgedAtUtc,
+        diagnosisAtUtc: diagnosisAtUtc ?? null,
+        responseAtUtc: responseAtUtc ?? null,
+      });
+      for (const [event, occurredAtUtc] of [
+        ["SEEN", receiptAtUtc],
+        ["ACK", acknowledgedAtUtc],
+        ["DIAGNOSIS", diagnosisAtUtc],
+        ["REPAIR_START", responseAtUtc],
+      ]) {
+        if (!occurredAtUtc) continue;
+        this.#e.humanEvents.push({
+          event,
+          actorRef,
+          identityEvidenceRef: null,
+          correlationId: correlationKey,
+          occurredAtUtc,
+          capturedAtUtc: this.#time(),
+          channelRef: "local-operator",
+          evidenceRef,
+          ackKind: kind,
+          recordingMethod: "operator_recorded_acknowledgement",
+        });
+      }
+      this.#audit({
+        type: "DRILL_HUMAN_ACK",
+        kind,
+        actorRef,
+        receiptAtUtc,
+        acknowledgedAtUtc,
+        evidenceRef,
+        diagnosisAtUtc: diagnosisAtUtc ?? null,
+        responseAtUtc: responseAtUtc ?? null,
+      });
+      // Preserve late observations in both audit and failure evidence.
+      if (
+        Date.parse(acknowledgedAtUtc) -
+          Date.parse(this.#e.timestamps.deliveryAtUtc) >
+        this.#config.ackDeadlineMs
+      )
+        fail("HUMAN_ACK_LATE");
+    });
+  }
+  resolve(key) {
+    return this.#step("RESOLVE", async () => {
+      if (key !== this.#config.correlationKey) fail("CORRELATION_MISMATCH");
+      await this.#dispatch("resolve");
+    });
+  }
+  resolveReceipt() {
+    return this.#step("RESOLVE_RECEIPT", async () => {
+      const receipt = await this.#receipt("resolve");
+      Object.assign(this.#e.resolve, {
+        resolveDispatchedAtUtc: this.#e.timestamps.resolveAtUtc,
+        resolveReceivedAtUtc: receipt.receivedAt,
+        triggerProviderIncidentRef:
+          this.#e.receiptEvents[0].providerIncidentRef,
+        resolveProviderIncidentRef: receipt.providerIncidentRef,
+        sameIncidentVerified: true,
+        incidentCountBeforeTrigger: 0,
+        incidentCountAfterResolve: 1,
+        additionalIncidentCount: 0,
+        searchScopeRef: "local-receiver-process-only",
+        searchEvidenceRef: "local:resolve:receipt",
+        result: "PASSED",
+      });
+    });
+  }
+  finalize() {
+    return this.#step("EVIDENCE_FINALIZATION", () => {
+      const candidate = this.evidence;
+      candidate.result = "PASS";
+      candidate.executionStatus = "COMPLETED";
+      candidate.phases.push({
+        phase: "EVIDENCE_FINALIZATION",
+        result: "PASS",
+        atUtc: this.#time(),
+      });
+      validateLocalEvidence(candidate);
+      const t = this.#e.timestamps;
+      Object.assign(this.#e.metricsMs, {
+        triggerToReceipt:
+          Date.parse(t.deliveryAtUtc) - Date.parse(t.triggerAtUtc),
+        triggerToAcknowledgement:
+          Date.parse(t.acknowledgedAtUtc) - Date.parse(t.triggerAtUtc),
+        triggerToDiagnosis: t.diagnosisAtUtc
+          ? Date.parse(t.diagnosisAtUtc) - Date.parse(t.triggerAtUtc)
+          : null,
+        acknowledgementToDiagnosis: t.diagnosisAtUtc
+          ? Date.parse(t.diagnosisAtUtc) - Date.parse(t.acknowledgedAtUtc)
+          : null,
+        resolveToReceipt:
+          Date.parse(t.resolveReceiptAtUtc) - Date.parse(t.resolveAtUtc),
+      });
+      this.#e.result = "PASS";
+      this.#e.executionStatus = "COMPLETED";
+    });
+  }
+}

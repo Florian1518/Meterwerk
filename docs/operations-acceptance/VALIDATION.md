@@ -1,6 +1,94 @@
 # Lokale Prüfung der Operational-Acceptance-Konsolidierung
 
-## Ergänzung: Human-On-Call-Vorbereitung auf Basis 81d9948
+## Human-On-Call-Runner: lokale Validierung 13.11.2026 UTC
+
+Basis: 8ffef675dac29402b0e5cd11793b399a05e1526c, sauberer Worktree
+.local/phase3-operations-package, Branch docs/phase-3-operational-acceptance-plan.
+Die unabhängigen uncommitteten Änderungen im Haupt-Worktree wurden nicht verändert.
+Analyse: Watchdog-CLI/reine Funktionen, PagerDuty-Trigger-Adapter, Receiver,
+Audit, Ausführungskarte und beide Evidence-Verträge. Ergebnis: bestehende
+Komponenten erweitern; keine zweite Alerting-Pipeline und kein externer Aufruf.
+
+| Check                                                                | Ergebnis                  | Scope                                                                                       |
+| -------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------- |
+| Neue Runner-Tests                                                    | 60/60 PASSED              | Zustandsmaschine, vollständige HTTP-Kette, Guards, Fehler, Evidence, aktive Netzwerksperre  |
+| Bestehende WAL-/Watchdog-/PagerDuty-/Recovery-/PITR-/Preflight-Tests | 83/83 PASSED              | Unveränderte Tests, Loopback und Mocks; mit Netzwerk-Preload                                |
+| DR-Vitest                                                            | 17/17 PASSED in 3 Dateien | disaster-recovery, dr-recovery, backup; lokale Unit-Tests                                   |
+| CLI über pnpm.cmd drill:oncall:validate                              | PASSED                    | 60 Tests plus lokale Kette; DRY_RUN, synthetic_human_ack                                    |
+| Offline Prisma-Generierung                                           | PASSED, Client 7.10.0     | prisma.codegen.config.ts ohne Datasource-URL                                                |
+| TypeScript                                                           | PASSED                    | tsc --noEmit --incremental false                                                            |
+| Dokumentation / Links / Statusschutz                                 | PASSED                    | 13 Pflichtguides, 123 Markdown-Dateien, 16 unveränderte Archivhashes; Vorlagen unausgeführt |
+| Secret Scan                                                          | PASSED, 0 Findings        | Arbeitsdateien; 28 bekannte Demo-/Template-Werte; keine Git-Historie                        |
+| Prettier / ESLint / Syntax / Whitespace                              | PASSED                    | Alle geänderten Dateien bzw. alle neuen/geänderten Skripte und Tests                        |
+
+Insgesamt **160 automatisierte Tests bestanden** (60 neu, 83 bestehende Node-,
+17 DR-Vitest-Tests). Wiederholungen werden nicht zusätzlich gezählt.
+Vitest meldet den bestehenden esbuild/oxc-Konfigurationshinweis ohne Testfehler.
+Die neuen operativen Werkzeuge folgen der vorhandenen Node-ESM-CLI-Struktur;
+keine Next.js-Routen, fachlichen Zugriffe, Schemas oder Migrationen geändert.
+App-Build und DB-Integration wurden für diesen isolierten CLI-Umfang nicht
+ausgeführt; kein Production-/Staging-Zugriff, keine Credentials und keine
+Installation, kein Push oder Deployment.
+
+### Netzwerknachweis und lokale Artefakte
+
+Die CLI lädt immer [oncall-network-guard.mjs](../../scripts/oncall-network-guard.mjs).
+Die Node-Tests laufen zusätzlich mit --import. Nichtlokale HTTP/TCP-Verbindungen,
+TLS, DNS-Auflösung und UDP werden vor Verbindungsausführung abgewiesen;
+127.0.0.1 wird ohne DNS aufgelöst. Redirects werden nicht verfolgt.
+Der lokale Provider akzeptiert ausschließlich http://127.0.0.1 mit explizitem
+Port, ohne Credentials, Query oder alternative Dispatchpfade. Keine Provider-URL
+aus Environment/CLI; kein Import des PagerDuty-Versandpfads im Runner.
+
+Schutztest: acht absichtlich nichtlokale API-Aufrufe wurden vor Egress blockiert.
+Ein zusätzlicher Redirect-Test schlägt lokal fehl, ohne sein externes Ziel zu
+kontaktieren. Erfolgreicher CLI-Lauf: **4 erlaubte Loopback-Verbindungen,
+0 blockierte Verbindungsanfragen** (Trigger, Readback, Resolve, Readback).
+Dies sind Code-/Prozessnachweise, kein unabhängiger Paketmitschnitt oder eine
+hostweite Firewall-Garantie. In dieser Aufgabe wurden keine externen Requests
+ausgeführt; die Tests prüfen ausschließlich lokale Receiver oder Mocks.
+
+Lokaler finaler CLI-Run: local-f7f239da-0d2f-4f14-b625-3c92a7eb799e.
+Evidence, Audit und Receiverlog liegen im ignorierten Verzeichnis
+.local/oncall-drill/local-f7f239da-0d2f-4f14-b625-3c92a7eb799e/.
+Keine Runartefakte werden als reale externe Evidence eingecheckt.
+Ein anfänglicher Guard-Probelauf blockierte die lokale numerische Hostauflösung;
+die Implementierung löst nun ausschließlich 127.0.0.1 direkt auf. Frühere
+Probelaufverzeichnisse bleiben getrennt und werden nicht als finaler PASS verwendet.
+
+Reproduktion mit installierten lokalen Werkzeugen:
+
+```sh
+pnpm drill:oncall:validate
+node --import ./scripts/oncall-network-guard.mjs --test tests/wal-offsite.test.mjs tests/wal-watchdog.test.mjs tests/pagerduty-events-v2.test.mjs tests/recovery-negative-result.test.mjs tests/pitr-archive.test.mjs tests/staging-recovery-preflight.test.mjs
+node node_modules/prisma/build/index.js generate --config prisma.codegen.config.ts
+node node_modules/typescript/bin/tsc --noEmit --incremental false
+node node_modules/vitest/vitest.mjs run tests/disaster-recovery.test.ts tests/dr-recovery.test.ts tests/backup.test.ts
+node scripts/docs-check.mjs
+node scripts/docs-validation.mjs
+node scripts/phase3-operations-docs-check.mjs
+node scripts/secret-scan.mjs
+git diff --check
+```
+
+Windows: pnpm.cmd vermeidet den hier gesperrten PowerShell-Script-Launcher;
+COREPACK_ENABLE_NETWORK=0 war gesetzt. Kein Download oder Policy-Wechsel.
+ESLint und node --check wurden auf scripts/oncall-\*.mjs,
+scripts/synthetic-webhook-receiver.mjs, scripts/phase3-operations-docs-check.mjs
+und tests/oncall-drill.test.mjs angewandt; Prettier zusätzlich auf package.json,
+README, Architektur und die fünf geänderten Operations-Dokumente.
+
+HUMAN ON-CALL DRILL RUNNER: LOCALLY VALIDATED
+
+HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL
+
+IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId
+
+STAGING RECOVERY EXECUTION: BLOCKED – awaiting approved source/principal
+
+PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION
+
+## Historische Ergänzung: Human-On-Call-Vorbereitung auf Basis 81d9948
 
 Keine Nachricht an einen externen Kanal versendet; kein externer Request.
 Geprüft wurden vorhandener Core/Watchdog-CLI, optionaler PagerDuty-Adapter,

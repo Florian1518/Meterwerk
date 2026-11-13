@@ -1,5 +1,25 @@
 # Phase 3 – konsolidierte Operational-Acceptance-Bewertung
 
+## Ergänzung 13.11.2026 UTC: lokale Runner-Fähigkeit
+
+**HUMAN ON-CALL DRILL RUNNER: LOCALLY VALIDATED**
+
+Providerneutraler Ablauf mit bestehendem Watchdog-Envelope/Audit, erweitertem
+lokalem Receiver und explizit synthetischer ACK ist implementiert und offline
+geprüft. [Ausführung und Grenzen](HUMAN-ON-CALL-EXECUTION.md),
+[Prüfergebnisse](VALIDATION.md), [Evidence](EVIDENCE-INDEX.md).
+Dies ist Software capability plus local synthetic validation, kein real external
+human drill. Externer Versand ist in dieser Version nicht implementiert/freigeschaltet.
+Keine Änderung der folgenden verbindlichen Gesamtstatuswerte oder Restpunkte.
+
+HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL
+
+IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId
+
+STAGING RECOVERY EXECUTION: BLOCKED – awaiting approved source/principal
+
+PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION
+
 Stand: 12.11.2026, Berichtszeitzone UTC. Bewertete lokale Ausgangsbasis:
 `628a7257877385f69abbdd6b413aa7c5565176a9`, Branch
 `docs/phase-3-operational-acceptance-plan`. Keine externe Nachprüfung in dieser

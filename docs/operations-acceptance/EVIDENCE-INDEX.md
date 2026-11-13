@@ -1,5 +1,17 @@
 # Zentraler Phase-3-Evidence-Index
 
+## Lokaler Human-On-Call-Runner
+
+| Control / Acceptance Item  | Status            | Evidence Type                        | Evidence Location                                                                                                         | Validated Locally?                  | Validated Externally? | Remaining Requirement                                |
+| -------------------------- | ----------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | --------------------- | ---------------------------------------------------- |
+| HUMAN ON-CALL DRILL RUNNER | LOCALLY VALIDATED | automated local test; synthetic test | [Tests](../../tests/oncall-drill.test.mjs), [Prüfbericht](VALIDATION.md), [lokaler Vertrag v2](HUMAN-ON-CALL-EVIDENCE.md) | Ja, Loopback-Kette und Negativfälle | Nein                  | Genehmigte echte Kanalbindung und menschlicher Drill |
+
+Ausführung auf Basis 8ffef675dac29402b0e5cd11793b399a05e1526c.
+Reproduzierbar mit pnpm drill:oncall:validate. Private lokale Runartefakte liegen
+unter .local/oncall-drill; keine neue externe Evidence-ID und kein Human-PASS.
+Die leere Vorlage bleibt NOT_EXECUTED/BLOCKED. Die lokale Kette ändert keinen
+Status der historischen technischen Evidence oder der externen Gates.
+
 Maßgeblich: [Gesamtbewertung und externe Restpunkte](ASSESSMENT.md).
 Die bereits vorhandenen E1–E10-Bezeichnungen stammen aus dem
 [technischen Register](../acceptance/PHASE-3-FINAL-ACCEPTANCE.md).
