@@ -26,6 +26,7 @@ const utc = (value) =>
 const fail = (code) => {
   throw new Error(code);
 };
+const RESTORE_TOKEN = Symbol("validated-run-store-restore");
 const codes = new Set([
   "PROVIDER_UNCONFIGURED",
   "LIVE_APPROVAL_REQUIRED",
@@ -49,6 +50,33 @@ const codes = new Set([
   "EVIDENCE_INCOMPLETE",
   "INVALID_CLOCK",
   "AUDIT_UNAVAILABLE",
+  "STATE_MISSING",
+  "STATE_SCHEMA_INVALID",
+  "STATE_INTEGRITY_FAILED",
+  "STATE_PATH_INVALID",
+  "STATE_IMMUTABLE",
+  "STATE_CHAIN_INVALID",
+  "STATE_BINDING_CHANGED",
+  "STATE_EVIDENCE_INVALID",
+  "STATE_PHASES_INVALID",
+  "STATE_EVIDENCE_MISSING",
+  "STATE_CORRELATION_INVALID",
+  "STATE_RESUME_INVALID",
+  "STATE_AUDIT_MISSING",
+  "STATE_AUDIT_INVALID",
+  "RESUME_BINDING_MISMATCH",
+  "RUN_TERMINAL",
+  "RUN_UNKNOWN",
+  "RUN_ID_INVALID",
+  "RUN_LOCKED",
+  "RUN_LOCK_INVALID",
+  "RUN_LOCK_REQUIRED",
+  "RUN_ALREADY_EXISTS",
+  "EVIDENCE_RETENTION_REQUIRED",
+  "RECOVERY_UNCERTAIN_INTENT",
+  "RECOVERY_DELIVERY_UNKNOWN",
+  "RECOVERY_REQUIRES_REVIEW",
+  "STATE_MISMATCH",
 ]);
 const safeCode = (error) =>
   codes.has(error?.message) ? error.message : "PROVIDER_OPERATION_FAILED";
@@ -145,6 +173,20 @@ export function validateLocalEvidence(e) {
     "resolveReceiptAtUtc",
   ].map((key) => e.timestamps[key]);
   if (
+    !e.resume ||
+    typeof e.resume.resumed !== "boolean" ||
+    !Number.isSafeInteger(e.resume.resume_count) ||
+    e.resume.resume_count < 0 ||
+    e.resume.resumed !== e.resume.resume_count > 0 ||
+    !Array.isArray(e.resume.events) ||
+    e.resume.events.length !== e.resume.resume_count ||
+    e.resume.events.some(
+      (r) =>
+        !PHASES.includes(r.previous_phase) ||
+        !utc(r.resumed_at) ||
+        !Number.isSafeInteger(r.state_version) ||
+        r.recovery_reason !== "PROCESS_INTERRUPTED",
+    ) ||
     times.some((t) => !utc(t)) ||
     times.some((t, i) => i > 0 && Date.parse(t) < Date.parse(times[i - 1]))
   )
@@ -232,9 +274,19 @@ export class OnCallDrill {
   #index = 0;
   #busy = false;
   #failed = false;
+  #persistence;
+  #phaseStatus = "IDLE";
+  #phaseResultAt = null;
+  #restoring = false;
   constructor(
     config,
-    { provider, auditPath, now = () => new Date().toISOString() } = {},
+    {
+      provider,
+      auditPath,
+      now = () => new Date().toISOString(),
+      persistence,
+      restoreToken,
+    } = {},
   ) {
     this.#config = structuredClone({
       mode: "DRY_RUN",
@@ -248,6 +300,8 @@ export class OnCallDrill {
     this.#provider = provider;
     this.#auditPath = auditPath;
     this.#now = now;
+    this.#persistence = persistence;
+    this.#restoring = restoreToken === RESTORE_TOKEN;
     const template = JSON.parse(
       readFileSync(
         new URL(
@@ -296,19 +350,190 @@ export class OnCallDrill {
           ? this.#config.ackDeadlineMs
           : null,
       },
+      resume: {
+        resumed: false,
+        resume_count: 0,
+        previous_phase: null,
+        resumed_at: null,
+        state_version: 0,
+        recovery_reason: null,
+        events: [],
+      },
     };
-    try {
-      mkdirSync(dirname(auditPath), { recursive: true });
-      writeFileSync(auditPath, "", { flag: "wx", mode: 0o600 });
-    } catch {
-      fail("AUDIT_UNAVAILABLE");
+    if (!this.#restoring) {
+      try {
+        mkdirSync(dirname(auditPath), { recursive: true });
+        writeFileSync(auditPath, "", { flag: "wx", mode: 0o600 });
+      } catch {
+        fail("AUDIT_UNAVAILABLE");
+      }
+      this.#save();
     }
+  }
+  static async resume(
+    config,
+    { provider, persistence, now = () => new Date().toISOString() } = {},
+  ) {
+    if (!persistence) fail("STATE_MISSING");
+    const loaded = persistence.load({
+      run_id: config.drillId,
+      drill_id: config.drillId,
+      mode: config.mode ?? "DRY_RUN",
+      provider: provider?.id,
+      environment: config.environment ?? "synthetic",
+      correlation_key: config.correlationKey,
+    });
+    const state = loaded.state;
+    if (state.terminal_status !== "ACTIVE") fail("RUN_TERMINAL");
+    if (
+      state.phase_status === "STARTED" &&
+      loaded.tail.some((r) => r.type === "DRILL_FAILED")
+    )
+      fail("RECOVERY_REQUIRES_REVIEW");
+    const runner = new OnCallDrill(
+      {
+        ...config,
+        localValidation: true,
+        mode: state.mode,
+        environment: state.environment,
+        severity: "critical",
+        priority: "high",
+        timeoutMs: state.settings.timeout_ms,
+        ackDeadlineMs: state.settings.ack_deadline_ms,
+      },
+      {
+        provider,
+        auditPath: persistence.auditPath,
+        persistence,
+        now,
+        restoreToken: RESTORE_TOKEN,
+      },
+    );
+    runner.#e = structuredClone(state.evidence);
+    runner.#index = state.completed_phases.length;
+    runner.#failed = false;
+    runner.#phaseStatus = state.phase_status;
+    runner.#phaseResultAt = state.phase_result_at_utc ?? null;
+    const resumedAt = now();
+    if (
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(resumedAt) ||
+      !Number.isFinite(Date.parse(resumedAt))
+    )
+      fail("INVALID_CLOCK");
+    const previousPhase = state.current_phase;
+    const event = {
+      previous_phase: previousPhase,
+      resumed_at: resumedAt,
+      state_version: state.state_version + 1,
+      recovery_reason: "PROCESS_INTERRUPTED",
+    };
+    runner.#e.resume = {
+      resumed: true,
+      resume_count: state.resume_count + 1,
+      previous_phase: previousPhase,
+      resumed_at: resumedAt,
+      state_version: state.state_version + 1,
+      recovery_reason: event.recovery_reason,
+      events: [...runner.#e.resume.events, event],
+    };
+    runner.#audit({ type: "DRILL_RESUMED", ...event });
+    runner.#save();
+    if (runner.#phaseStatus === "SUCCEEDED") runner.#completeRecoveredPhase();
+    const ack = loaded.tail.filter((r) => r.type === "DRILL_HUMAN_ACK").at(-1);
+    if (
+      runner.phase === "HUMAN_ACK" &&
+      state.phase_status === "STARTED" &&
+      ack
+    ) {
+      await runner.humanAck({
+        correlationKey: ack.correlationId,
+        kind: ack.kind,
+        actorRef: ack.actorRef,
+        evidenceRef: ack.evidenceRef,
+        receiptConfirmed: true,
+        receiptAtUtc: ack.receiptAtUtc,
+        acknowledgedAtUtc: ack.acknowledgedAtUtc,
+        diagnosisAtUtc: ack.diagnosisAtUtc ?? undefined,
+        responseAtUtc: ack.responseAtUtc ?? undefined,
+        recoveredFromAudit: true,
+      });
+    }
+    return runner;
   }
   get evidence() {
     return structuredClone(this.#e);
   }
   get phase() {
     return this.#failed ? "FAILED" : (PHASES[this.#index] ?? "COMPLETED");
+  }
+  #snapshot(status = this.#phaseStatus) {
+    const next = PHASES[this.#index] ?? "COMPLETED";
+    return {
+      run_id: this.#e.runId,
+      drill_id: this.#e.runId,
+      mode: this.#e.mode,
+      provider: this.#e.provider,
+      environment: this.#e.environment,
+      correlation_key: this.#e.correlationId,
+      provider_incident_id:
+        this.#e.receiptEvents[0]?.providerIncidentRef ?? null,
+      current_phase: next,
+      completed_phases: this.#e.phases.map((p) => p.phase),
+      phase_status: status,
+      phase_result_at_utc: status === "SUCCEEDED" ? this.#phaseResultAt : null,
+      timestamps: structuredClone(this.#e.timestamps),
+      synthetic: true,
+      real: false,
+      evidence_status: this.#e.result,
+      terminal_status: this.#failed
+        ? "ABORTED"
+        : this.#index === PHASES.length
+          ? "FINALIZED"
+          : "ACTIVE",
+      failure_reason: this.#e.errors.at(-1)?.code ?? null,
+      settings: {
+        timeout_ms: this.#config.timeoutMs,
+        ack_deadline_ms: this.#config.ackDeadlineMs,
+      },
+      retry_count: 0,
+      resumed: this.#e.resume.resumed,
+      resume_count: this.#e.resume.resume_count,
+      previous_phase: this.#e.resume.previous_phase,
+      resumed_at: this.#e.resume.resumed_at,
+      recovery_reason: this.#e.resume.recovery_reason,
+      resume_events: structuredClone(this.#e.resume.events),
+      evidence: this.evidence,
+    };
+  }
+  #save(status = this.#phaseStatus) {
+    if (this.#persistence)
+      this.#e.resume.state_version = this.#persistence.save(
+        this.#snapshot(status),
+      );
+  }
+  #completeRecoveredPhase() {
+    if (
+      this.#phaseStatus !== "SUCCEEDED" ||
+      !this.#phaseResultAt ||
+      !utc(this.#phaseResultAt)
+    )
+      fail("STATE_PHASES_INVALID");
+    const record = {
+      phase: this.phase,
+      result: "PASS",
+      atUtc: this.#phaseResultAt,
+    };
+    if (this.phase === "EVIDENCE_FINALIZATION") {
+      const candidate = this.evidence;
+      candidate.phases.push(record);
+      validateLocalEvidence(candidate);
+    }
+    this.#audit({ type: "DRILL_PHASE_COMPLETED_AFTER_RESUME", ...record });
+    this.#e.phases.push(record);
+    this.#index++;
+    this.#phaseStatus = "IDLE";
+    this.#phaseResultAt = null;
+    this.#save();
   }
   #time() {
     const t = this.#now();
@@ -333,11 +558,19 @@ export class OnCallDrill {
     try {
       if (this.#failed || this.phase !== phase) fail("INVALID_TRANSITION");
       this.#audit({ type: "DRILL_PHASE_STARTED", phase, atUtc: this.#time() });
+      this.#phaseStatus = "STARTED";
+      this.#save();
       await action();
-      const record = { phase, result: "PASS", atUtc: this.#time() };
+      this.#phaseStatus = "SUCCEEDED";
+      this.#phaseResultAt = this.#time();
+      this.#save();
+      const record = { phase, result: "PASS", atUtc: this.#phaseResultAt };
       this.#audit({ type: "DRILL_PHASE_COMPLETED", ...record });
       this.#e.phases.push(record);
       this.#index++;
+      this.#phaseStatus = "IDLE";
+      this.#phaseResultAt = null;
+      this.#save();
     } catch (error) {
       this.#failed = true;
       this.#e.executionStatus = "ABORTED";
@@ -345,6 +578,7 @@ export class OnCallDrill {
       const record = { phase, code: safeCode(error) };
       this.#e.errors.push(record);
       this.#audit({ type: "DRILL_FAILED", ...record });
+      this.#save();
       throw new Error(record.code);
     } finally {
       this.#busy = false;
@@ -383,6 +617,49 @@ export class OnCallDrill {
     });
   }
   async #dispatch(action) {
+    const actionName = action.toUpperCase();
+    const existing = this.#e.dispatchEvents.find(
+      (entry) => entry.action === actionName,
+    );
+    if (existing) {
+      if (
+        !this.#restoring ||
+        this.#phaseStatus !== "STARTED" ||
+        existing.outcome !== "PENDING"
+      )
+        fail("RECOVERY_REQUIRES_REVIEW");
+      let receipt;
+      try {
+        receipt = await this.#call(
+          action === "trigger" ? "getReceipt" : "getResolveReceipt",
+          this.#config.correlationKey,
+        );
+      } catch {
+        fail("RECOVERY_DELIVERY_UNKNOWN");
+      }
+      if (
+        !receipt ||
+        receipt.accepted !== true ||
+        receipt.correlationId !== this.#config.correlationKey ||
+        receipt.incidentKey !== this.#config.correlationKey ||
+        receipt.eventAction !== action ||
+        receipt.payloadSha256 !== existing.payloadSha256 ||
+        !id(receipt.providerIncidentRef) ||
+        !utc(receipt.receivedAt) ||
+        receipt.evidenceType !== "local_provider_receipt"
+      )
+        fail("RECOVERY_DELIVERY_UNKNOWN");
+      existing.outcome = "ACCEPTED";
+      existing.providerAcceptedAtUtc = receipt.receivedAt;
+      this.#audit({
+        type: "DRILL_DISPATCH_RECONCILED",
+        action: actionName,
+        payloadSha256: existing.payloadSha256,
+        providerIncidentRef: receipt.providerIncidentRef,
+      });
+      this.#save();
+      return;
+    }
     const at = this.#time();
     const payload = createNotification({
       timestamp: at,
@@ -416,6 +693,7 @@ export class OnCallDrill {
     this.#e.timestamps[action === "trigger" ? "triggerAtUtc" : "resolveAtUtc"] =
       at;
     this.#audit({ type: "DRILL_DISPATCH_ATTEMPT", ...event });
+    this.#save("STARTED");
     try {
       await this.#call(action, payload);
       event.outcome = "ACCEPTED";
@@ -453,6 +731,8 @@ export class OnCallDrill {
       !utc(receipt.receivedAt) ||
       receipt.incidentCount !== 1 ||
       receipt.evidenceType !== "local_provider_receipt" ||
+      (receipt.payloadSha256 !== undefined &&
+        receipt.payloadSha256 !== dispatch.payloadSha256) ||
       Date.parse(receipt.receivedAt) < Date.parse(dispatch.dispatchedAtUtc) ||
       Date.parse(receipt.receivedAt) > Date.parse(this.#time())
     )
@@ -545,7 +825,10 @@ export class OnCallDrill {
         });
       }
       this.#audit({
-        type: "DRILL_HUMAN_ACK",
+        type: input.recoveredFromAudit
+          ? "DRILL_HUMAN_ACK_RECONCILED"
+          : "DRILL_HUMAN_ACK",
+        correlationId: this.#config.correlationKey,
         kind,
         actorRef,
         receiptAtUtc,

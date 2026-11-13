@@ -289,3 +289,11 @@ Receipt und menschlicher Empfang sind getrennte Ereignisse.
 PASS erst nach realer genehmigter Ausführung und allen Pflichtgates samt
 genehmigten Testzielen. Lokale Tests ersetzen keine fehlenden externen Belege.
 Ein späterer Human-PASS schließt Gesamtstatus und RPO/RTO nicht automatisch.
+
+## Persistente lokale Wiederaufnahme
+
+Run-State v1 liegt pro Run unter .local/oncall-drill/<run-id>/checkpoints als verkettete, unveränderliche Revisionen. Jede Revision bindet Schema- und State-Version, Run-/Drill-ID, DRY_RUN, Provider, Environment, Correlation-Key, Phase, abgeschlossene Phasen, Zeitstempel, synthetic/real-Klassifikation, Evidence-Status, Terminalstatus, Fehlercode und Resume-Metadaten. Audit-Bytes und SHA-256 werden gebunden. Dies ist Manipulationserkennung, keine Signatur und kein Schutz gegen absichtliche Neuerstellung durch lokale Schreibberechtigte. Credentials werden nicht gespeichert.
+
+Befehle: pnpm drill:oncall:status -- <run-id>; pnpm drill:oncall:resume -- <run-id>; pnpm drill:oncall:cleanup -- <run-id> --discard-local.
+
+Der normale pnpm drill:oncall-Befehl setzt nie fort. Resume bindet denselben Run, Provider, Environment, Mode und Correlation-Key. Dispatch-Intent wird vor Transport checkpointed; bei unklarem Versand liest Resume den gespeicherten lokalen Provider-Receipt und prüft Payload-Hash, Aktion und Key. Bei fehlendem oder abweichendem Receipt wird fail-closed abgebrochen. ACK-Evidence kann nur als synthetic_human_ack reconciled werden. Finalisierte Evidence bleibt erhalten, außer --discard-finalized-local wird explizit verwendet. Ein nach Prozessabbruch verbleibendes Lock-Gate blockiert den Run zur lokalen Prüfung.

@@ -121,3 +121,7 @@ PASS nur mit allen Belegen und ohne verletztes Pflichtgate. Akzeptierte Einschr�
 hebt einen Frist-/Zustell-/Korrelationsfehler nicht auf. Vorbedingungen fehlen:
 BLOCKED; Ausführung verletzt Gate: FAILED; unzureichende Evidence: INCONCLUSIVE;
 Abbruch: ABORTED plus gateweise erhaltene Fehler. Wiederholung ist neuer Record.
+
+Resume ergänzt im lokalen Vertrag `resume.resumed`, `resume_count`, `previous_phase`, `resumed_at`, `state_version`, `recovery_reason` und `events`. Resume-Ereignisse verwenden den geschlossenen Grund `PROCESS_INTERRUPTED`. Die Metadaten bleiben `synthetic=true`, `real=false`; sie erfüllen keine Anforderungen für reale Human-Evidence. Persistenter State nutzt SHA-256-Integritätsbindungen, ist aber nicht signiert und schützt nicht gegen absichtliche Neuberechnung durch lokale Schreibberechtigte.
+
+Resume ergänzt im lokalen Vertrag resume.resumed, resume_count, previous_phase, resumed_at, state_version, recovery_reason und events. Resume-Ereignisse verwenden den geschlossenen Grund PROCESS_INTERRUPTED. Die Metadaten bleiben synthetic=true, real=false und erfüllen keine Anforderungen für reale Human-Evidence. Persistenter State nutzt SHA-256-Integritätsbindungen, ist aber nicht signiert und schützt nicht gegen absichtliche Neuberechnung durch lokale Schreibberechtigte.

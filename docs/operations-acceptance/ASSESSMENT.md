@@ -4,6 +4,8 @@
 
 **HUMAN ON-CALL DRILL RUNNER: LOCALLY VALIDATED**
 
+**HUMAN ON-CALL DRILL RUNNER RESUME: LOCALLY VALIDATED**
+
 Providerneutraler Ablauf mit bestehendem Watchdog-Envelope/Audit, erweitertem
 lokalem Receiver und explizit synthetischer ACK ist implementiert und offline
 geprüft. [Ausführung und Grenzen](HUMAN-ON-CALL-EXECUTION.md),

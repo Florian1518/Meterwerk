@@ -1,7 +1,10 @@
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
+import { atomicWrite, readSealed, seal } from "./oncall-run-store.mjs";
+import { join } from "node:path";
 
 const classifications = new Set([
   "UPLOAD_OR_VERIFICATION_FAILURE",
@@ -15,16 +18,52 @@ const classifications = new Set([
   "WATCHDOG_INFRASTRUCTURE_FAILURE",
   "NOTIFICATION_DELIVERY_FAILED",
 ]);
-export function createSyntheticReceiver({ output }) {
+export function createSyntheticReceiver({ output, ledgerDirectory }) {
   const incidents = new Map();
   if (!output) throw new Error("SYNTHETIC_RECEIVER_CONFIGURATION_REQUIRED");
   mkdirSync(dirname(output), { recursive: true });
+  if (ledgerDirectory)
+    mkdirSync(ledgerDirectory, { recursive: true, mode: 0o700 });
+  const ledgerFile = (key, action) =>
+    ledgerDirectory &&
+    join(
+      ledgerDirectory,
+      `${createHash("sha256").update(`${key}:${action}`).digest("hex")}.json`,
+    );
+  const loadReceipt = (key, action) => {
+    const file = ledgerFile(key, action);
+    if (!file) return incidents.get(key)?.[action];
+    if (!existsSync(file)) return undefined;
+    try {
+      const { data } = readSealed(file);
+      if (
+        data.key !== key ||
+        data.action !== action ||
+        data.receipt.payloadSha256 !== data.payloadSha256
+      )
+        throw new Error();
+      const prior = incidents.get(key) ?? {};
+      incidents.set(key, {
+        ...prior,
+        incidentId: data.incidentId,
+        [action]: data.receipt,
+      });
+      return data.receipt;
+    } catch {
+      throw new Error("RECEIPT_LEDGER_INVALID");
+    }
+  };
 
   const server = createServer((request, response) => {
     if (request.method === "GET" && request.url?.startsWith("/receipts?")) {
       const query = new URL(request.url, "http://127.0.0.1").searchParams;
-      const incident = incidents.get(query.get("key"));
-      const receipt = incident?.[query.get("action")];
+      let receipt;
+      try {
+        receipt = loadReceipt(query.get("key"), query.get("action"));
+      } catch {
+        response.writeHead(500).end();
+        return;
+      }
       if (!["trigger", "resolve"].includes(query.get("action")) || !receipt) {
         response.writeHead(404).end();
         return;
@@ -78,15 +117,24 @@ export function createSyntheticReceiver({ output }) {
           response.writeHead(400).end();
           return;
         }
-        const prior = incidents.get(payload.incidentKey);
+        const prior = incidents.get(payload.incidentKey) ?? {
+          incidentId: loadReceipt(payload.incidentKey, "trigger")
+            ?.providerIncidentRef,
+          trigger: loadReceipt(payload.incidentKey, "trigger"),
+          resolve: loadReceipt(payload.incidentKey, "resolve"),
+        };
         if (
-          (payload.eventAction === "trigger" && prior) ||
-          (payload.eventAction === "resolve" && (!prior || prior.resolve))
+          (payload.eventAction === "trigger" && prior.trigger) ||
+          (payload.eventAction === "resolve" &&
+            (!prior.trigger || prior.resolve))
         ) {
           response.writeHead(409).end();
           return;
         }
         const receivedAt = new Date().toISOString();
+        const payloadSha256 = createHash("sha256")
+          .update(JSON.stringify(payload))
+          .digest("hex");
         const receipt = {
           accepted: true,
           correlationId: payload.correlationId,
@@ -94,7 +142,22 @@ export function createSyntheticReceiver({ output }) {
           eventAction: payload.eventAction,
           receivedAt,
           receiverId: "synthetic-receiver",
+          providerIncidentRef: prior.incidentId ?? payload.incidentKey,
+          payloadSha256,
         };
+        if (ledgerDirectory) {
+          const action = payload.eventAction;
+          atomicWrite(
+            ledgerFile(payload.incidentKey, action),
+            seal({
+              key: payload.incidentKey,
+              action,
+              incidentId: prior.incidentId ?? payload.incidentKey,
+              payloadSha256,
+              receipt,
+            }),
+          );
+        }
         appendFileSync(
           output,
           `${JSON.stringify({ ...payload, receivedAt })}\n`,
@@ -102,6 +165,7 @@ export function createSyntheticReceiver({ output }) {
         );
         incidents.set(payload.incidentKey, {
           ...prior,
+          incidentId: prior.incidentId ?? payload.incidentKey,
           [payload.eventAction]: receipt,
         });
         response.writeHead(202, { "content-type": "application/json" });
@@ -113,6 +177,8 @@ export function createSyntheticReceiver({ output }) {
             eventAction: payload.eventAction,
             receivedAt,
             receiverId: "synthetic-receiver",
+            providerIncidentRef: receipt.providerIncidentRef,
+            payloadSha256,
           }),
         );
       } catch {

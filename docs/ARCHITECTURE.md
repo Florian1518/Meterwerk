@@ -15,7 +15,9 @@ externen Live-Provider im Runner. Der optionale PagerDuty-Trigger bleibt erhalte
 
 Die Phasenmaschine speichert Attempt-Audit vor Transport, korreliert Trigger und
 Resolve und trennt Provider-Receipt, synthetischen Human-ACK und Operator-Erfassung.
-Fehler bleiben terminal; keine Retries/Resume oder implizite Recovery. Lokale
+Fehler mit unklarem Versandstatus bleiben terminal. Ausschließlich expliziter
+DRY_RUN-Resume liest einen gebundenen lokalen Receipt und setzt die nächste
+checkpointed Phase fort; Live-Recovery bleibt gesperrt. Lokale
 Evidence v2 erweitert die unveränderte v1-Vorlage ohne deren reale Gates zu
 bestehen. Details: [Ausführung](operations-acceptance/HUMAN-ON-CALL-EXECUTION.md)
 und [Evidence-Vertrag](operations-acceptance/HUMAN-ON-CALL-EVIDENCE.md).

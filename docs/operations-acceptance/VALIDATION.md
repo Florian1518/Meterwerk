@@ -166,3 +166,21 @@ Historische JSON-/JSONL-/Text-Evidence und die beiden leeren Evidence-Vorlagen
 bleiben unverändert. Das technische Register bleibt 13 PASSED / 0 PARTIAL /
 3 PENDING / 2 BLOCKED; diese gemischte Baseline-Zählung ist kein operativer PASS.
 Aktueller Gesamtstatus und sämtliche externen Restpunkte: [Gesamtbewertung](ASSESSMENT.md).
+
+## Resume-/Recovery-Erweiterung 13.11.2026 UTC
+
+Ausgangspunkt war Commit 84c1c72c2cffdcaf0060e19f485045523ea7bf6b. Vor der Unterbrechung lagen der versionierte Run-Store und erste Runner-Checkpoints uncommittet vor. Ergänzt wurden CLI-Status/Resume/Cleanup, persistente lokale Receipt-Ledger, Integritäts- und Binding-Prüfungen, Resume-Evidence und Recovery-Tests.
+
+- Bestehende Drill-Suite: 60/60 bestanden; Resume-/Recovery-Suite: 9/9 bestanden. Insgesamt 69/69 Drill-Tests bestanden.
+- Tests umfassen Child-Prozessabbruch unmittelbar nach lokalem Trigger, Reconciliation aus persistiertem Receipt ohne zweiten Trigger, Neustart des Receivers sowie ACK-, Resolve- und Finalisierungs-Recovery.
+- Bestehende WAL/Watchdog/PagerDuty/Recovery-Node-Tests: 83/83 bestanden; DR-Vitest: 17/17 bestanden. Prisma-Generierung und TypeScript: PASSED.
+- CLI --validate-local bestanden. Dokumentations-/Link-/Statusvalidierung, Secret Scan (0 Findings), ESLint, Prettier, Syntax und Git-Whitespace: PASSED.
+
+Der Run-State verwendet Schema v1, unveränderliche Revisionsdateien, SHA-256-Kette, Audit-Präfix-Hash und atomare Temp-Datei/Rename-Schreibvorgänge. Der Hash ist Manipulationserkennung, keine Signatur. Resume bindet Run-ID, Provider, Environment, Mode und Correlation-Key. Unsichere, beschädigte, manipulierte oder terminale Zustände schließen fail-closed. Finalisierte Evidence wird durch Cleanup standardmäßig geschützt. Alle Resume-Tests verwenden den Netzwerk-Guard; nichtlokale Verbindungen werden blockiert. In dieser Aufgabe erfolgten keine externen Requests.
+
+HUMAN ON-CALL DRILL RUNNER: LOCALLY VALIDATED
+HUMAN ON-CALL DRILL RUNNER RESUME: LOCALLY VALIDATED
+HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL
+IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId
+STAGING RECOVERY EXECUTION: BLOCKED – awaiting approved source/principal
+PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION

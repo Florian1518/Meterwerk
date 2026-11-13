@@ -81,3 +81,9 @@ Ergänzende historische Claims und Quellen:
 Fehlversuche und Schätzungen bleiben als solche erhalten. Kein Archivdatum oder
 PASS wird rückwirkend geändert. Jeder Claim ist auf seinen dokumentierten Scope
 begrenzt; die Quelleninventare anderer Produktphasen werden hier nicht neu abgenommen.
+
+## Lokaler Resume-Nachweis
+
+| Control / Acceptance Item         | Status            | Evidence Type                                    | Evidence Location                                                                                                                                     | Validated Locally?                               | Validated Externally? | Remaining Requirement                             |
+| --------------------------------- | ----------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | --------------------- | ------------------------------------------------- |
+| HUMAN ON-CALL DRILL RUNNER RESUME | LOCALLY VALIDATED | offline recovery tests; local synthetic evidence | [Resume-Tests](../../tests/oncall-drill-resume.test.mjs), [State-Store](../../scripts/oncall-run-store.mjs), [Ausführung](HUMAN-ON-CALL-EXECUTION.md) | Ja, persistente Revisionen/Resume/Loopback-Guard | Nein                  | Echte externe Freigabe, Empfänger und Human-Drill |

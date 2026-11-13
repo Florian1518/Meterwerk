@@ -9,11 +9,22 @@ const json = (path) => JSON.parse(read(path));
 const base = "docs/operations-acceptance/";
 const assessment = read(`${base}ASSESSMENT.md`);
 assert.ok(assessment.includes("HUMAN ON-CALL DRILL RUNNER: LOCALLY VALIDATED"));
+assert.ok(
+  assessment.includes("HUMAN ON-CALL DRILL RUNNER RESUME: LOCALLY VALIDATED"),
+);
 const scripts = json("package.json").scripts;
 assert.equal(scripts["drill:oncall"], "node scripts/oncall-drill-cli.mjs");
 assert.equal(
   scripts["drill:oncall:validate"],
-  "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-drill.test.mjs && node scripts/oncall-drill-cli.mjs --validate-local",
+  "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-drill.test.mjs tests/oncall-drill-resume.test.mjs && node --import ./scripts/oncall-network-guard.mjs scripts/oncall-drill-cli.mjs --validate-local",
+);
+assert.equal(
+  scripts["drill:oncall:status"],
+  "node scripts/oncall-drill-cli.mjs status",
+);
+assert.equal(
+  scripts["drill:oncall:resume"],
+  "node --import ./scripts/oncall-network-guard.mjs scripts/oncall-drill-cli.mjs resume",
 );
 for (const [item, status] of [
   ["PHASE 3 TECHNICAL ACCEPTANCE", "CLOSED"],
@@ -43,6 +54,9 @@ for (const [item, status] of [
   assert.equal(row.split("|")[2].trim(), status, item);
 }
 const index = read(`${base}EVIDENCE-INDEX.md`);
+assert.ok(
+  index.includes("HUMAN ON-CALL DRILL RUNNER RESUME | LOCALLY VALIDATED"),
+);
 for (const category of [
   "automated local test",
   "synthetic test",
