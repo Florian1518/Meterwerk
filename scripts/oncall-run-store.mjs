@@ -16,7 +16,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { z } from "zod";
-import { PHASES, STATUS, validateLocalEvidence } from "./oncall-drill.mjs";
+import { PHASES, STATUS, validateDrillEvidence } from "./oncall-drill.mjs";
 
 const fail = (code) => {
   throw new Error(code);
@@ -101,9 +101,24 @@ const stateSchema = z
     previous_sha256: hash.nullable(),
     run_id: runId,
     drill_id: runId,
-    mode: z.literal("DRY_RUN"),
+    mode: z.enum(["DRY_RUN", "LIVE_DRILL"]),
+    live_approval: z
+      .object({
+        send_approved: z.literal(true),
+        reference: identifier,
+        provider_confirmed: z.literal(true),
+        provider_binding: hash,
+        from: z.email(),
+        primary: z.email(),
+        backup: z.email(),
+        window_confirmed: z.literal(true),
+        window_start: utc,
+        window_end: utc,
+      })
+      .strict()
+      .optional(),
     provider: identifier,
-    environment: z.literal("synthetic"),
+    environment: z.enum(["synthetic", "drill"]),
     correlation_key: identifier,
     provider_incident_id: identifier.nullable(),
     current_phase: z.enum([...PHASES, "COMPLETED"]),
@@ -111,8 +126,8 @@ const stateSchema = z
     phase_status: z.enum(["IDLE", "STARTED", "SUCCEEDED"]),
     phase_result_at_utc: utc.nullable(),
     timestamps: z.record(z.string(), utc.nullable()),
-    synthetic: z.literal(true),
-    real: z.literal(false),
+    synthetic: z.boolean(),
+    real: z.boolean(),
     evidence_status: z.enum(["NOT_EXECUTED", "PASS", "FAIL"]),
     terminal_status: z.enum(["ACTIVE", "FINALIZED", "ABORTED"]),
     failure_reason: identifier.nullable(),
@@ -141,6 +156,17 @@ export function validateRunState(input) {
   const s = parsed.data,
     e = s.evidence,
     n = s.completed_phases.length;
+  const live = s.mode === "LIVE_DRILL";
+  if (
+    s.synthetic !== !live ||
+    s.real !== live ||
+    (live &&
+      (!s.live_approval ||
+        s.provider !== "smtp" ||
+        s.settings.ack_deadline_ms !== 300000)) ||
+    (!live && s.live_approval)
+  )
+    fail("STATE_SCHEMA_INVALID");
   if (
     s.run_id !== s.drill_id ||
     n > PHASES.length ||
@@ -151,14 +177,16 @@ export function validateRunState(input) {
     e.incidentKey !== s.correlation_key ||
     e.provider !== s.provider ||
     e.environment !== s.environment ||
+    s.environment !== (live ? "drill" : "synthetic") ||
     e.mode !== s.mode ||
     e.requestedMode !== s.mode ||
-    e.synthetic !== true ||
-    e.real !== false ||
-    e.providerScope !== "loopback" ||
-    e.recordKind !== "HUMAN_ON_CALL_LOCAL_VALIDATION" ||
+    e.synthetic !== !live ||
+    e.real !== live ||
+    e.providerScope !== (live ? "external" : "loopback") ||
+    e.recordKind !==
+      (live ? "HUMAN_ON_CALL_LIVE_DRILL" : "HUMAN_ON_CALL_LOCAL_VALIDATION") ||
     e.schemaVersion !== 2 ||
-    e.evidenceType !== "synthetic test" ||
+    e.evidenceType !== (live ? "human drill" : "synthetic test") ||
     e.operationalStatuses?.human !== STATUS.human ||
     e.operationalStatuses?.operational !== STATUS.operational ||
     canonical(e.timestamps) !== canonical(s.timestamps) ||
@@ -203,9 +231,11 @@ export function validateRunState(input) {
         r.correlationId !== s.correlation_key ||
         r.verified !== true ||
         r.verificationMethod !==
-          (s.provider === "local-email-capture"
-            ? "LOCAL_FILE_READBACK"
-            : "LOCAL_HTTP_READBACK") ||
+          (live
+            ? "SMTP_SERVER_ACCEPTANCE"
+            : s.provider === "local-email-capture"
+              ? "LOCAL_FILE_READBACK"
+              : "LOCAL_HTTP_READBACK") ||
         !identifier.safeParse(r.providerIncidentRef).success ||
         !utc.safeParse(r.receivedAtUtc).success,
     )
@@ -251,7 +281,7 @@ export function validateRunState(input) {
     if (
       e.humanEvents.some(
         (h) =>
-          h.ackKind !== "synthetic_human_ack" ||
+          h.ackKind !== (live ? "human_ack" : "synthetic_human_ack") ||
           h.correlationId !== s.correlation_key,
       ) ||
       Date.parse(s.timestamps.acknowledgedAtUtc) -
@@ -292,7 +322,7 @@ export function validateRunState(input) {
         result: "PASS",
         atUtc: s.phase_result_at_utc,
       });
-    validateLocalEvidence(full);
+    validateDrillEvidence(full);
   }
   return s;
 }
@@ -404,6 +434,7 @@ export class RunStore {
         "environment",
         "correlation_key",
         "settings",
+        "live_approval",
       ])
         if (canonical(s[k]) !== canonical(initial[k]))
           fail("STATE_BINDING_CHANGED");
@@ -483,6 +514,14 @@ export class RunStore {
     this.#state = state;
     return { state: structuredClone(state), tail };
   }
+  loadForTransport() {
+    if (!this.#nonce) fail("RUN_LOCK_REQUIRED");
+    const lock = JSON.parse(
+      readFileSync(join(this.#directory, "run.lock"), "utf8"),
+    );
+    if (lock.nonce !== this.#nonce) fail("RUN_LOCK_INVALID");
+    return this.load().state;
+  }
   save(snapshot) {
     if (!this.#nonce) fail("RUN_LOCK_REQUIRED");
     if (
@@ -522,6 +561,7 @@ export class RunStore {
   }
   cleanup({ discardLocal = false, discardFinalizedLocal = false } = {}) {
     const { state } = this.load();
+    if (state.mode === "LIVE_DRILL") fail("EVIDENCE_RETENTION_REQUIRED");
     if (!this.#nonce) fail("RUN_LOCK_REQUIRED");
     if (
       state.terminal_status === "FINALIZED"

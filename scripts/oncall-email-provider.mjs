@@ -94,24 +94,7 @@ export function createEmailProvider(
     if (read(action)) fail("DUPLICATE_EMAIL");
     if (action !== "trigger" && !read("trigger")) fail("TRIGGER_REQUIRED");
     const at = time();
-    const subject =
-      action === "resolve"
-        ? `[METERWERK TEST/DRILL RESOLVED] ${config.drillId}`
-        : `[METERWERK TEST/DRILL] ${config.drillId} – ${action === "escalation" ? "ESCALATION – " : ""}Critical Alert`;
-    const body = [
-      "TEST / DRILL – KEINE ECHTE STÖRUNG",
-      `Drill-ID: ${config.drillId}`,
-      `Environment: ${config.environment}`,
-      `Correlation-Key: ${config.correlationKey}`,
-      `Severity: ${action === "resolve" ? "info" : "critical"}`,
-      `UTC: ${at}`,
-      `Lokale Zeit: ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "long", timeZone: config.timezone }).format(new Date(at))} (${config.timezone})`,
-      action === "resolve"
-        ? "Test beendet. Keine Störung; keine weitere Aktion erforderlich."
-        : action === "trigger"
-          ? `Bitte innerhalb von 5 Minuten mit ACK ${config.drillId} antworten.`
-          : `Kein rechtzeitiges Primary ACK dokumentiert. Bitte Drill übernehmen und mit ACK ${config.drillId} antworten.`,
-    ].join("\n");
+    const { subject, body } = renderDrillEmail(config, action, at);
     const record = {
       action,
       correlationId: config.correlationKey,
@@ -250,4 +233,26 @@ export function createEmailProvider(
       };
     },
   });
+}
+
+export function renderDrillEmail(config, action, at) {
+  const subject =
+    action === "resolve"
+      ? `[METERWERK TEST/DRILL RESOLVED] ${config.drillId}`
+      : `[METERWERK TEST/DRILL] ${config.drillId} – ${action === "escalation" ? "ESCALATION – " : ""}Critical Alert`;
+  const body = [
+    "TEST / DRILL – KEINE ECHTE STÖRUNG",
+    `Drill-ID: ${config.drillId}`,
+    `Environment: ${config.environment}`,
+    `Correlation-Key: ${config.correlationKey}`,
+    `Severity: ${action === "resolve" ? "info" : "critical"}`,
+    `UTC: ${at}`,
+    `Lokale Zeit: ${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "long", timeZone: config.timezone }).format(new Date(at))} (${config.timezone})`,
+    action === "resolve"
+      ? "Test beendet. Keine Störung; keine weitere Aktion erforderlich."
+      : action === "trigger"
+        ? `Bitte innerhalb von 5 Minuten mit ACK ${config.drillId} antworten.`
+        : `Kein rechtzeitiges Primary ACK dokumentiert. Bitte Drill übernehmen und mit ACK ${config.drillId} antworten.`,
+  ].join("\n");
+  return { subject, body };
 }

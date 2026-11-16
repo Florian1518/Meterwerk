@@ -253,4 +253,4 @@ Der isolierte Watchdog ist für einen Fünf-Minuten-Takt konfiguriert und sendet
 
 Aktuelle [Phase-3-Gesamtbewertung mit externen Restpunkten](docs/operations-acceptance/ASSESSMENT.md) und [Evidence Index](docs/operations-acceptance/EVIDENCE-INDEX.md): technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
 
-Der lokal validierte [E-Mail-Drill-Kanal](docs/operations-acceptance/email-human-drill-channel.md) nutzt ausschliesslich Datei-Mail-Capture; echter Human-On-Call-Drill und externer Versand bleiben gesperrt.
+Der lokal validierte [E-Mail-Drill-Kanal](docs/operations-acceptance/email-human-drill-channel.md) unterstuetzt Datei-Mail-Capture sowie einen ausschliesslich lokal getesteten SMTP-Transport. `pnpm drill:oncall:email:preflight` prueft nur Konfiguration ohne Verbindung. Externer Versand verlangt eine separate Live-Freigabe und alle Sicherheitsgates; der echte Human-On-Call-Drill bleibt ausstehend.

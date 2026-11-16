@@ -20,7 +20,20 @@ net.Socket.prototype.connect = function (...args) {
   counts.allowedLoopbackConnections++;
   return connect.apply(this, args);
 };
-tls.connect = deny;
+const tlsConnect = tls.connect;
+tls.connect = function (options, ...rest) {
+  if (
+    !options ||
+    typeof options !== "object" ||
+    options.rejectUnauthorized === false ||
+    (options.socket
+      ? options.socket.remoteAddress !== "127.0.0.1" ||
+        (options.host && options.host !== "127.0.0.1")
+      : options.host !== "127.0.0.1")
+  )
+    deny();
+  return tlsConnect.call(this, options, ...rest);
+};
 dgram.createSocket = deny;
 dns.lookup = (hostname, options, callback) => {
   if (hostname !== "127.0.0.1") deny();

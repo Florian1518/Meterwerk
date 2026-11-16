@@ -1,70 +1,103 @@
-﻿# E-Mail-Kanal für den Human-On-Call-Drill
+﻿# E-Mail-Kanal fuer den Human-On-Call-Drill
 
-Status: **EMAIL HUMAN-DRILL CHANNEL: LOCALLY VALIDATED** (ausschließlich lokale Capture-Tests).
+**EXTERNAL EMAIL TRANSPORT IMPLEMENTATION: LOCALLY VALIDATED**
 
 **HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL**
 
-## Geplanter Drill, keine Versandfreigabe
+**PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION**
 
-| Feld        | Planung                                                                                                   |
-| ----------- | --------------------------------------------------------------------------------------------------------- |
-| Absender    | mahsa.serajian@fesch-elektrotechnik.de                                                                    |
-| Primary     | Mahsa, mahsa.serajian02@gmail.com                                                                         |
-| Backup      | Florian, mahsa.serajian@fesch-elektrotechnik.de                                                           |
-| Zeitfenster | 16.11.2026, 10:00–10:30 Europe/Berlin; 09:00–09:30 UTC                                                    |
-| ACK-Frist   | 5 Minuten ab Trigger-Transportannahme                                                                     |
-| Eskalation  | 10:05 Europe/Berlin / 09:05 UTC bei Trigger um 10:00 und fehlendem rechtzeitig dokumentiertem Primary ACK |
+Es besteht kein Versandauftrag. Diese Implementierung wurde ausschliesslich mit lokalen Fakes und Loopback-SMTP validiert. Es wurde keine externe Mail versendet und keine externe SMTP-Verbindung hergestellt. Der Standardmodus bleibt `DRY_RUN`.
 
-Bekannte Einschränkung: `email_from == backup_recipient`. Der erste Drill kann damit funktional durchgeführt werden, aber der Backup-Kanal ist nicht mailbox-/provider-unabhängig. Die Zuordnung der Backup-Mailbox zu Florian muss vor dem echten Drill organisatorisch bestätigt werden.
+## Genehmigungsgrundlage, keine aktive Freigabe
 
-## Architektur und lokale Ausführung
+| Feld       | Geplante Bindung                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| Absender   | mahsa.serajian@fesch-elektrotechnik.de                                                           |
+| Primary    | Mahsa, mahsa.serajian02@gmail.com                                                                |
+| Backup     | Florian, mahsa.serajian@fesch-elektrotechnik.de                                                  |
+| Fenster    | 16.11.2026, 10:00 bis 10:30 Europe/Berlin; 09:00 bis 09:30 UTC                                   |
+| ACK-Frist  | 5 Minuten ab bestaetigter SMTP-Annahme                                                           |
+| Eskalation | Fruehestens 10:05 lokal bei Annahme des Triggers um 10:00 und fehlendem bestaetigtem Primary ACK |
 
-`scripts/oncall-email-provider.mjs` implementiert das bestehende Interface `trigger`, `getReceipt`, `resolve`, `getResolveReceipt`. Der Adapter rendert die vorbereiteten Trigger-, Eskalations- und Resolve-Nachrichten als Klartext. Drill-ID und Correlation-Key bleiben identisch. UTC und Europe/Berlin, TEST / DRILL, KEINE ECHTE STÖRUNG, Environment, Severity und erwartete Aktion stehen im Inhalt.
+Bekannte Einschraenkung: `email_from == backup_recipient`. Der Backup-Pfad ist nicht mailbox-/provider-unabhaengig. Die Erreichbarkeit Florians ueber diese Mailbox muss organisatorisch bestaetigt werden.
 
-Der einzige Transport ist ein lokales Datei-Mail-Capture. Es gibt keinen SMTP-Client, keinen API-Aufruf, keinen DNS-Aufruf und keine injizierbare externe Sendefunktion. `DRY_RUN` ist der Standard. Auch vollständige Live-Parameter können keinen Versand aktivieren. Keine Zeitplanung, kein Hintergrundjob und kein Timer werden installiert.
+Der Zeitfensterbeginn ist eingeschlossen, das Ende ausgeschlossen. Ausserhalb dieses Fensters bleibt Versand gesperrt. Ein abgelaufenes Fenster wird nicht automatisch verlaengert; ein neues Fenster erfordert eine ausdruecklich genehmigte Aenderung der versionierten Planung und einen neuen freigegebenen Run. Die injizierbare Uhr dient Tests; im Betrieb gilt die echte UTC-Systemzeit.
 
-Validierung aus dem Repository-Worktree:
+## Eine Architektur, zwei Transporte
+
+Der bestehende `OnCallDrill` und `RunStore` bleiben die einzige Ablauf- und Recovery-Architektur. Der lokale `createEmailProvider` bleibt unveraendert auf Datei-Capture beschraenkt. Der neue [SMTP-Provider](../../scripts/oncall-smtp-provider.mjs) implementiert dasselbe Interface: `trigger`, `getReceipt`, `resolve`, `getResolveReceipt`. Die ausdrueckliche Eskalation verwendet `runner.escalate()` in der bestehenden HUMAN_ACK-Phase. Es gibt weder Scheduler noch automatische Versandversuche.
+
+Beide Provider verwenden `renderDrillEmail` aus dem bestehenden E-Mail-Adapter. Trigger, Eskalation und Resolve enthalten TEST / DRILL, KEINE ECHTE STOERUNG, Drill-ID, Correlation-Key, Environment, Severity sowie UTC und lokale Zeit. Die Primary-Anweisung lautet: `Bitte innerhalb von 5 Minuten mit ACK <Drill-ID> antworten.` Resolve verwendet dieselbe Drill-ID und denselben Correlation-Key und ist als RESOLVED gekennzeichnet.
+
+Der [SMTP-Transport](../../scripts/oncall-smtp-transport.mjs) verwendet die exakt gepinnte Bibliothek Nodemailer 10.5.0 fuer MIME, SMTP, Authentifizierung und TLS. `secure=true` aktiviert implizites TLS; `secure=false` verlangt STARTTLS. Zertifikatspruefung bleibt explizit eingeschaltet, mindestens TLS 1.2. Kein opportunistischer Klartext-Fallback, keine Credentials vor bestaetigter Verschluesselung, kein Pool und keine Wiederholung. Siehe [offizielle Nodemailer-SMTP-Dokumentation](https://nodemailer.com/smtp).
+
+## Environment und Secret-Injection
+
+| Variable                | Bedeutung                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `ONCALL_EMAIL_PROVIDER` | Fuer SMTP exakt `smtp`                                                         |
+| `ONCALL_SMTP_HOST`      | Vom Betreiber bestaetigter SMTP-Hostname; keine URL                            |
+| `ONCALL_SMTP_PORT`      | Expliziter Port zwischen 1 und 65535                                           |
+| `ONCALL_SMTP_SECURE`    | Explizit `true` fuer implizites TLS oder `false` fuer verpflichtendes STARTTLS |
+| `ONCALL_SMTP_USER`      | Benutzername ausschliesslich aus Environment/Secret-Injection                  |
+| `ONCALL_SMTP_PASSWORD`  | Passwort/App-Passwort ausschliesslich aus Environment/Secret-Injection         |
+| `ONCALL_EMAIL_FROM`     | Exakt der geplante Absender                                                    |
+| `ONCALL_EMAIL_PRIMARY`  | Exakt der geplante Primary Recipient                                           |
+| `ONCALL_EMAIL_BACKUP`   | Exakt der geplante Backup Recipient                                            |
+| `ONCALL_EMAIL_SEND`     | Nur exakt `true` erfuellt diese einzelne Versandvorbedingung                   |
+
+CC/BCC sind unzulaessig, auch ueber Payload-Optionen. Eigene Envelope-, Header- oder To-Overrides werden abgelehnt. Abweichende Empfaenger oder Absender werden nicht normalisiert oder stillschweigend ersetzt.
+
+`ONCALL_EMAIL_ENDPOINT` und `ONCALL_EMAIL_API_TOKEN` bleiben fuer einen optionalen kuenftigen API-Provider reserviert. Der alte `assertEmailLiveGate` ist ein weiterhin gesperrter Legacy-/API-Pfad; dessen bisheriger Schalter `YES` ermoeglicht keinen SMTP-Versand. SMTP verwendet ausschliesslich `assertSmtpGate` und den exakten Schalter `true`.
+
+Credentials werden weder in Konfigurationsdateien, Run-State, Evidence, Logs noch Fehlermeldungen gespeichert. SMTP-Host und Benutzername werden ebenfalls nicht in Evidence uebernommen. Ein Hash der nicht geheimen Transportbindung sichert Host, Port, TLS und Adressen. Keine Hashes von Passwoertern werden persistiert.
+
+## Live-Gates und Run-State
+
+Vor jeder Verbindung und nochmals unmittelbar vor dem SMTP-Umschlag werden geprueft:
+
+- `LIVE_DRILL`, Provider `smtp`, Environment `drill`, gueltige und konsistente Run-/Drill-/Correlation-ID.
+- `ONCALL_EMAIL_SEND=true` und vollstaendige SMTP-Konfiguration.
+- Exklusive RunStore-Sperre, validierte State-/Audit-Kette, aktiver und widerspruchsfreier Run; kein finalisierter oder abgebrochener Run.
+- Persistierte `live_approval` mit `send_approved=true`, gueltiger Freigabereferenz, `provider_confirmed=true`, passendem `provider_binding`, bestaetigten Adressen und `window_confirmed=true` sowie exakt dem geplanten UTC-Fenster.
+- Richtige Runner-Phase und vorab persistierter Dispatch-Intent fuer Trigger/Resolve. Payload-Hash und Aktion muessen passen.
+- Keine ungeklaerten SMTP-Ergebnisse und kein bereits reservierter Versand derselben Aktion.
+
+Die Freigabe ist Teil der unveraenderlichen Run-Bindung. Es wird hier kein genehmigter Live-Run angelegt. Ein Betreiber muss nach ausdruecklicher Freigabe den vorhandenen RunStore anlegen, den SMTP-Provider mit diesem Store binden und den vorhandenen Runner mit den geprueften Freigabefeldern verwenden. Die bestehenden CLI-Standard-/Resume-Befehle bleiben lokal; es gibt keinen neuen CLI-Versandbefehl und keine Konvertierung eines DRY_RUN in LIVE_DRILL. Vorherige lokale State-Dateien bleiben kompatibel. Live-Evidence ist von lokalem Cleanup ausgeschlossen.
+
+## Fehler, Timeout und Recovery
+
+Jede Aktion erhaelt vor dem ersten Netzwerkaufruf eine exklusive, dauerhafte Reservierung und einen versiegelten Intent im Run-Verzeichnis unter `smtp/<aktion>/`. Trigger, Eskalation und Resolve werden maximal einmal versucht, auch nach Auth-Fehler oder eindeutigem Reject. Ein serverseitig angenommener Versuch erhaelt eine separate unveraenderliche Result-Datei.
+
+Fehlt nach Prozessabbruch das Ergebnis, gilt der Versuch als `AMBIGUOUS` mit `OPERATOR_REVIEW_REQUIRED`. Ein Timeout oder Verbindungsabbruch nach Beginn der SMTP-Submission ist ebenfalls unklar. Keine automatische Wiederholung. Operatoren muessen die dokumentierte Message-ID gegen SMTP-Logs/Provider-Nachweise pruefen. SMTP bietet hier keine allgemeine Receipt-Abfrage; lokale Receipt-Abfragen lesen ausschliesslich dauerhaft gespeicherte Annahmen. Dateien duerfen nicht geloescht oder zur Erzwingung eines Retry umgeschrieben werden.
+
+Ein eindeutig gespeichertes SMTP_ACCEPTED kann die bestehende Runner-Recovery nach einem Crash zwischen SMTP-Annahme und Runner-Checkpoint versoehnen, ohne erneut zu senden. Unklare oder fehlgeschlagene Ergebnisse blockieren den Run beziehungsweise verlangen Review. Timeout/Abort schliessen die Verbindung. Die Transportfrist betraegt hoechstens 10 Sekunden und wird durch das verbleibende Zeitfenster sowie den Runner-Timeout begrenzt.
+
+## Human ACK und Eskalation
+
+Eine SMTP-Annahme ist weder Mailboxzustellung noch Human ACK. Lokale Capture-Tests verwenden weiterhin ausschliesslich `synthetic_human_ack`. LIVE_DRILL lehnt diesen Typ ab. Ein echter ACK muss vom Operator anhand der tatsaechlichen Antwort `ACK <Drill-ID>` samt Primary-Identitaet dokumentiert werden: `kind=human_ack`, `actorRef=primary-recipient`, genehmigte Primary-Adresse, `identityConfirmed=true`, Evidence-Referenz und echte UTC-Zeitstempel. Es gibt keinen automatischen Postfachleser und keine automatische ACK-Erzeugung.
+
+Ohne rechtzeitigen bestaetigten Primary ACK kann der Operator nach fuenf Minuten ausdruecklich `runner.escalate()` ausfuehren. Auch dafuer gelten alle Live-Gates und das Zeitfenster. Der bestehende Erfolgsablauf verlangt weiterhin einen rechtzeitigen Primary ACK vor Resolve. Eine Eskalation allein macht einen fehlgeschlagenen Human-Drill nicht erfolgreich; ein verspäteter/fehlender Primary ACK bleibt ein operativer Fehler und verlangt Review. Der SMTP-Provider kann Resolve in der regulaeren RESOLVE-Phase versenden; ein abgebrochener Run wird nicht automatisch fuer Resolve wieder geoeffnet.
+
+## Evidence
+
+Das bestehende `email`-Supplement bleibt erhalten und enthaelt zusaetzlich `transportEvents` fuer `trigger`, `escalation` und `resolve`:
+
+- `provider`, `classification`, `drill_id`, `correlation_key`.
+- `provider_message_id` und `message_id_source=CLIENT_GENERATED_RFC5322`: die tatsaechlich im MIME-Header gesendete Message-ID, keine behauptete serverseitige Queue-ID.
+- `send_attempt_timestamp`, `server_accept_timestamp` bei bestaetigter Annahme, `recipient`.
+- `transport_result` und `ambiguity_state`, ausserdem der Payload-Hash zur Recovery-Bindung.
+
+SMTP_ACCEPTED belegt nur die SMTP-Serverannahme. Rohantworten, Auth-Header, Zugangsdaten und vollstaendige Nachrichtentexte fehlen in SMTP-Evidence. Die RunStore-Hashes erkennen Beschaedigungen; sie sind keine Signatur gegen lokale Schreibberechtigte.
+
+## Preflight und lokale Tests
 
 ```sh
+pnpm drill:oncall:email:preflight
+pnpm drill:smtp:validate
 pnpm drill:email:validate
 ```
 
-Der Befehl lädt den bestehenden Netzwerk-Guard vor allen Tests. Externe TCP-, TLS-, DNS-, HTTP-/Fetch- und UDP-Pfade werden blockiert. Die E-Mail-Tests verwenden ausschließlich temporäre Dateien; bestehende HTTP-Drill-Tests ausschließlich 127.0.0.1. Negative Netzwerktests verwenden reservierte Testadressen und werden vor dem Verbindungsaufbau abgefangen.
+Preflight prueft ausschliesslich Konfiguration/Syntax. Es werden kein Transport konstruiert, keine DNS-Anfrage und keine SMTP-Verbindung ausgefuehrt. Der Erfolg ist keine Versandfreigabe. Alle Argumente, insbesondere Connectivity-Optionen, werden abgelehnt. Ein spaeterer externer Connectivity-Test benoetigt einen separaten ausdruecklichen Auftrag und ist hier nicht implementiert.
 
-## ACK, Eskalation und Recovery
-
-Transportannahme erzeugt niemals einen Human ACK. Lokale Tests müssen `recordPrimaryAck` ausdrücklich mit `kind: synthetic_human_ack`, Primary-Adresse, Correlation-Key, UTC-Zeit und Evidence-Referenz aufrufen. Anschließend kann derselbe Nachweis mit `runner.humanAck` in die vorhandene Runner-Phasenfolge übernommen werden. Der Adapter prüft die Übereinstimmung. Ein späterer echter ACK erfordert einen separat freigegebenen, authentifizierten menschlichen Nachweisweg; synthetische ACKs dürfen dafür nicht verwendet werden.
-
-`escalate()` ist eine explizite lokale Operation. Vor fünf Minuten wird sie abgelehnt, bei rechtzeitigem Primary ACK ist sie wirkungslos, sonst erzeugt sie genau ein Backup-Capture. Ein ACK genau an der Frist zählt als rechtzeitig, sofern er vor der Eskalationsprüfung dokumentiert ist. Ein später dokumentierter ACK zieht eine bereits erfasste Eskalation nicht zurück. Die bestehende Runner-Erfolgsfolge verlangt weiterhin einen rechtzeitigen ACK; eine Eskalations-Capture allein erklärt einen fehlgeschlagenen Human-Drill nicht zum Erfolg.
-
-Der Capture-Ordner wird exklusiv einem Runner/Operator zugeordnet und darf nicht von parallelen Prozessen beschrieben werden. Unveränderliche, versiegelte Capture-Dateien enthalten Transport-Receipts. Wiederöffnung bindet Drill, Correlation-Key, Empfänger und Planung identisch. Vor/nach Trigger, Eskalation und Resolve werden diese Receipts wiederverwendet; erneuter Versand wird abgelehnt. Die bestehende RunStore-Recovery gleicht Trigger/Resolve anhand Payload-Hash und Receipt ab. Beschädigte Dateien bleiben Fehler und werden nicht automatisch ersetzt. Hashes erkennen Beschädigung, sind keine Signatur gegen einen lokalen Angreifer mit Schreibrecht.
-
-## Evidence und Datenschutz
-
-Die Runner-Evidence erhält ein `email`-Supplement; `emailEvidence()` liefert dieses auch für den separaten Eskalationspfad. Enthalten sind `email_from`, `primary_recipient`, `backup_recipient`, `provider_message_id`, `trigger_subject`, `trigger_send_timestamp`, `transport_result`, `primary_ack_timestamp`, `escalation_required`, `escalation_timestamp`, `escalation_message_id`, `resolve_message_id`, `resolve_timestamp`, `backup_independent`, `synthetic` und `real`.
-
-`LOCAL_CAPTURE_ONLY` belegt ausschließlich lokale Speicherung, keine Mailboxzustellung. Receipt-Verifikation heißt `LOCAL_FILE_READBACK`. Vollständige Mailtexte verbleiben nur im temporären lokalen Capture für die Template-Prüfung, nicht im Evidence-Supplement. Testverzeichnisse werden anschließend gelöscht. Es werden keine Credentials gelesen oder gespeichert.
-
-## Voraussetzungen für einen späteren echten Versand
-
-Erforderlich sind eine neue explizite Live-Drill-Freigabe, geprüfte konkrete Provider-Anbindung, gültige Provider-Konfiguration, Absender und beide bestätigten Empfänger, bestätigtes gültiges Zeitfenster, ein expliziter Versand-Schalter und ein echter menschlicher ACK-Nachweisweg. Das geplante Zeitfenster ist keine Freigabe; nach Ablauf muss ein neues Fenster vereinbart werden.
-
-Für die spätere Secret-Injection reserviert (keine Werte in Git, Dateien, Logs oder Evidence):
-
-- `ONCALL_EMAIL_PROVIDER`, `ONCALL_EMAIL_ENDPOINT`: Provider-/Transportkonfiguration.
-- `ONCALL_EMAIL_API_TOKEN`: API-Credential, alternativ `ONCALL_SMTP_USER` und `ONCALL_SMTP_PASSWORD`.
-- `ONCALL_EMAIL_SEND`: expliziter Schalter, nur der exakte Wert `YES` erfüllt diese einzelne Vorbedingung.
-
-`assertEmailLiveGate` prüft notwendige Vorbedingungen, endet aber weiterhin zwingend mit `LIVE_PROVIDER_NOT_IMPLEMENTED`. Es handelt sich um eine Vorbereitung, nicht um eine vollständige Validierung einer realen SMTP-/API-Konfiguration. Der bestehende Runner-Live-Guard bleibt zusätzlich aktiv. Kein echter Versand, Push, Deployment oder Production-/Staging-Eingriff gehört zu dieser Änderung.
-
-## Lokaler Validierungsnachweis vom 16.11.2026
-
-- Ausgangscommit: `d266d85650d32c9d48e50084a838835f8ff5f03d`, Branch `docs/phase-3-operational-acceptance-plan`.
-- Node-Suite: 162/162 bestanden, einschließlich 10 E-Mail-Tests und bestehender Drill-/Resume-/Watchdog-/Recovery-Tests; ausgeführt mit `node --import ./scripts/oncall-network-guard.mjs --test tests/*.test.mjs`.
-- DR-Regression: 17/17 bestanden in drei Testdateien; `NODE_OPTIONS=--import=./scripts/oncall-network-guard.mjs` für den Testprozess und seine Node-Kinder.
-- TypeScript: Offline-Prisma-Codegenerierung und `tsc --noEmit` bestanden. Der reguläre `pnpm typecheck` benötigt eine hier bewusst nicht gesetzte `DATABASE_URL`; stattdessen wurde `pnpm db:generate:offline-test` verwendet.
-- ESLint, Prettier für alle geänderten Dateien, Dokumentationsvalidierung, lokale Linkprüfung, Secret-Scan, JavaScript-Syntax und Git-Whitespace-Prüfung bestanden.
-- Netzwerknachweis: Vier zusätzliche E-Mail-Negativproben (TCP, DNS, TLS, Fetch) erhöhen den Blockierzähler um genau vier, ohne den Verbindungszähler zu erhöhen. Bestehende Guard-Tests prüfen außerdem HTTP, HTTPS und UDP. E-Mail-Capture selbst benötigt keine Netzwerkverbindung. Dies ist ein Prozess-Guard, keine Aussage über eine hostweite Firewall.
-- Kein externer SMTP-/Mailprovider-Aufruf, keine echte E-Mail, keine echten Credentials, kein Push, kein Deployment und keine Production-/Staging-Änderung.
-
-Die Ergebnisse sind synthetische lokale Testnachweise. Sie bestätigen weder reale Mailzustellung noch einen echten Human ACK. Datenbankintegration und Applikations-Build wurden für diese isolierte Änderung an Operations-Skripten nicht erneut ausgeführt.
+SMTP-Tests nutzen lokale Fakes sowie echtes Nodemailer gegen einen temporaeren SMTP-Server auf 127.0.0.1. Ein lokal erzeugtes, kurzlebiges Testzertifikat wird ausschliesslich im Test als CA vertraut; die Zertifikatspruefung bleibt aktiv. Der Netzwerk-Guard erlaubt TCP/TLS nur zu 127.0.0.1 und blockiert externe DNS-/TCP-/TLS-/HTTP-/UDP-Pfade. Fuer die Testzertifikate wird lokal OpenSSL benoetigt (Windows: Git for Windows). Ergebnisse und Grenzen stehen im [Validierungsnachweis](VALIDATION.md).

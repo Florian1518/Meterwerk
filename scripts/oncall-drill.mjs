@@ -28,6 +28,8 @@ const fail = (code) => {
 };
 const RESTORE_TOKEN = Symbol("validated-run-store-restore");
 const codes = new Set([
+  "SMTP_OPERATOR_REVIEW_REQUIRED",
+  "SMTP_TRANSPORT_FAILED",
   "PROVIDER_UNCONFIGURED",
   "LIVE_APPROVAL_REQUIRED",
   "LIVE_PROVIDER_NOT_IMPLEMENTED",
@@ -83,7 +85,20 @@ const safeCode = (error) =>
 
 export function checkPreconditions(config, provider) {
   const mode = config.mode ?? "DRY_RUN";
-  if (!["DRY_RUN", "LIVE"].includes(mode)) fail("INVALID_MODE");
+  if (!["DRY_RUN", "LIVE", "LIVE_DRILL"].includes(mode)) fail("INVALID_MODE");
+  if (mode === "LIVE_DRILL") {
+    if (
+      provider?.id !== "smtp" ||
+      provider.scope !== "external" ||
+      config.environment !== "drill" ||
+      config.ackDeadlineMs !== 300000 ||
+      !id(config.drillId) ||
+      !id(config.correlationKey)
+    )
+      fail("INVALID_CONFIGURATION");
+    provider.precheck();
+    return;
+  }
   if (mode === "LIVE") {
     const a = config.approval;
     if (
@@ -131,6 +146,12 @@ export function checkPreconditions(config, provider) {
 // Local validation schema v2: preserves the blank v1 supplement fields while
 // adding explicit synthetic scope. It cannot validate a real human drill.
 export function validateLocalEvidence(e) {
+  if (e?.mode !== "DRY_RUN") fail("EVIDENCE_INCOMPLETE");
+  return validateDrillEvidence(e);
+}
+
+export function validateDrillEvidence(e) {
+  const live = e?.mode === "LIVE_DRILL";
   if (
     !e ||
     !e.timestamps ||
@@ -147,14 +168,15 @@ export function validateLocalEvidence(e) {
     fail("EVIDENCE_INCOMPLETE");
   if (
     e.schemaVersion !== 2 ||
-    e.recordKind !== "HUMAN_ON_CALL_LOCAL_VALIDATION" ||
-    e.mode !== "DRY_RUN" ||
-    e.synthetic !== true ||
-    e.real !== false ||
-    e.evidenceType !== "synthetic test" ||
-    e.environment !== "synthetic" ||
+    e.recordKind !==
+      (live ? "HUMAN_ON_CALL_LIVE_DRILL" : "HUMAN_ON_CALL_LOCAL_VALIDATION") ||
+    e.mode !== (live ? "LIVE_DRILL" : "DRY_RUN") ||
+    e.synthetic !== !live ||
+    e.real !== live ||
+    e.evidenceType !== (live ? "human drill" : "synthetic test") ||
+    e.environment !== (live ? "drill" : "synthetic") ||
     !id(e.provider) ||
-    e.providerScope !== "loopback" ||
+    e.providerScope !== (live ? "external" : "loopback") ||
     !id(e.runId) ||
     e.incidentKey !== e.correlationId ||
     !id(e.incidentKey) ||
@@ -200,7 +222,7 @@ export function validateLocalEvidence(e) {
     !e.humanEvents.some((h) => h.event === "SEEN") ||
     e.humanEvents.some(
       (h) =>
-        h.ackKind !== "synthetic_human_ack" ||
+        h.ackKind !== (live ? "human_ack" : "synthetic_human_ack") ||
         !id(h.actorRef) ||
         !id(h.evidenceRef),
     ) ||
@@ -235,9 +257,11 @@ export function validateLocalEvidence(e) {
       r.action !== action ||
       r.verified !== true ||
       r.verificationMethod !==
-        (e.provider === "local-email-capture"
-          ? "LOCAL_FILE_READBACK"
-          : "LOCAL_HTTP_READBACK") ||
+        (live
+          ? "SMTP_SERVER_ACCEPTANCE"
+          : e.provider === "local-email-capture"
+            ? "LOCAL_FILE_READBACK"
+            : "LOCAL_HTTP_READBACK") ||
       r.providerIncidentRef !== e.resolve.triggerProviderIncidentRef ||
       !utc(r.capturedAtUtc) ||
       !id(r.evidenceRef)
@@ -265,6 +289,36 @@ export function validateLocalEvidence(e) {
       e.localTargetsMs.receiptToAcknowledgement
   )
     fail("EVIDENCE_INCOMPLETE");
+  if (live) {
+    const events = e.email?.transportEvents;
+    if (
+      e.provider !== "smtp" ||
+      !Array.isArray(events) ||
+      e.humanEvents.some(
+        (h) => h.actorRef !== "primary-recipient" || !id(h.identityEvidenceRef),
+      ) ||
+      events.some(
+        (t) =>
+          t.provider !== "smtp" ||
+          t.drill_id !== e.runId ||
+          t.correlation_key !== e.correlationId ||
+          t.transport_result !== "SMTP_ACCEPTED" ||
+          t.ambiguity_state !== "NONE" ||
+          !utc(t.server_accept_timestamp),
+      ) ||
+      !events.some(
+        (t) =>
+          t.classification === "trigger" &&
+          t.server_accept_timestamp === e.timestamps.deliveryAtUtc,
+      ) ||
+      !events.some(
+        (t) =>
+          t.classification === "resolve" &&
+          t.server_accept_timestamp === e.timestamps.resolveReceiptAtUtc,
+      )
+    )
+      fail("EVIDENCE_INCOMPLETE");
+  }
   if (e.provider === "local-email-capture") {
     const mail = e.email;
     if (
@@ -323,6 +377,8 @@ export class OnCallDrill {
     this.#auditPath = auditPath;
     this.#now = now;
     this.#persistence = persistence;
+    const live = this.#config.mode === "LIVE_DRILL";
+    if (live && !persistence) fail("STATE_MISSING");
     this.#restoring = restoreToken === RESTORE_TOKEN;
     const template = JSON.parse(
       readFileSync(
@@ -336,17 +392,25 @@ export class OnCallDrill {
     this.#e = {
       ...template,
       schemaVersion: 2,
-      recordKind: "HUMAN_ON_CALL_LOCAL_VALIDATION",
-      evidenceType: "synthetic test",
-      mode: "DRY_RUN",
-      synthetic: true,
-      real: false,
-      requestedMode: ["DRY_RUN", "LIVE"].includes(this.#config.mode)
+      recordKind: live
+        ? "HUMAN_ON_CALL_LIVE_DRILL"
+        : "HUMAN_ON_CALL_LOCAL_VALIDATION",
+      evidenceType: live ? "human drill" : "synthetic test",
+      mode: live ? "LIVE_DRILL" : "DRY_RUN",
+      synthetic: !live,
+      real: live,
+      requestedMode: ["DRY_RUN", "LIVE", "LIVE_DRILL"].includes(
+        this.#config.mode,
+      )
         ? this.#config.mode
         : "INVALID",
-      environment: "synthetic",
+      environment: live ? "drill" : "synthetic",
       provider: id(provider?.id) ? provider.id : null,
-      providerScope: provider?.scope === "loopback" ? "loopback" : null,
+      providerScope: live
+        ? "external"
+        : provider?.scope === "loopback"
+          ? "loopback"
+          : null,
       runId: id(config.drillId) ? config.drillId : null,
       correlationId: id(config.correlationKey) ? config.correlationKey : null,
       incidentKey: id(config.correlationKey) ? config.correlationKey : null,
@@ -417,6 +481,7 @@ export class OnCallDrill {
         ...config,
         localValidation: true,
         mode: state.mode,
+        liveApproval: state.live_approval,
         environment: state.environment,
         severity: "critical",
         priority: "high",
@@ -478,6 +543,8 @@ export class OnCallDrill {
         diagnosisAtUtc: ack.diagnosisAtUtc ?? undefined,
         responseAtUtc: ack.responseAtUtc ?? undefined,
         recoveredFromAudit: true,
+        recipient: ack.recipient,
+        identityConfirmed: ack.identityConfirmed,
       });
     }
     return runner;
@@ -486,7 +553,7 @@ export class OnCallDrill {
     return structuredClone({
       ...this.#e,
       ...(this.#provider?.emailEvidence
-        ? { email: this.#provider.emailEvidence() }
+        ? { email: this.#provider.emailEvidence(this.#e) }
         : {}),
     });
   }
@@ -509,8 +576,11 @@ export class OnCallDrill {
       phase_status: status,
       phase_result_at_utc: status === "SUCCEEDED" ? this.#phaseResultAt : null,
       timestamps: structuredClone(this.#e.timestamps),
-      synthetic: true,
-      real: false,
+      synthetic: this.#e.synthetic,
+      real: this.#e.real,
+      ...(this.#e.mode === "LIVE_DRILL"
+        ? { live_approval: this.#config.liveApproval }
+        : {}),
       evidence_status: this.#e.result,
       terminal_status: this.#failed
         ? "ABORTED"
@@ -553,7 +623,7 @@ export class OnCallDrill {
     if (this.phase === "EVIDENCE_FINALIZATION") {
       const candidate = this.evidence;
       candidate.phases.push(record);
-      validateLocalEvidence(candidate);
+      validateDrillEvidence(candidate);
     }
     this.#audit({ type: "DRILL_PHASE_COMPLETED_AFTER_RESUME", ...record });
     this.#e.phases.push(record);
@@ -638,7 +708,11 @@ export class OnCallDrill {
   }
   async trigger() {
     return this.#step("TRIGGER", async () => {
-      if (this.#config.localValidation !== true) fail("INVALID_CONFIGURATION");
+      if (
+        this.#config.mode !== "LIVE_DRILL" &&
+        this.#config.localValidation !== true
+      )
+        fail("INVALID_CONFIGURATION");
       this.#e.executionStatus = "RUNNING";
       await this.#dispatch("trigger");
     });
@@ -673,11 +747,15 @@ export class OnCallDrill {
         receipt.payloadSha256 !== existing.payloadSha256 ||
         !id(receipt.providerIncidentRef) ||
         !utc(receipt.receivedAt) ||
-        receipt.evidenceType !== "local_provider_receipt"
+        receipt.evidenceType !==
+          (this.#e.mode === "LIVE_DRILL"
+            ? "smtp_server_acceptance"
+            : "local_provider_receipt")
       )
         fail("RECOVERY_DELIVERY_UNKNOWN");
       existing.outcome = "ACCEPTED";
       existing.providerAcceptedAtUtc = receipt.receivedAt;
+      existing.providerMessageRef = receipt.provider_message_id ?? null;
       this.#audit({
         type: "DRILL_DISPATCH_RECONCILED",
         action: actionName,
@@ -694,7 +772,9 @@ export class OnCallDrill {
       correlationId: this.#config.correlationKey,
       eventAction: action,
       context:
-        "TEST/DRILL ONLY. Local synthetic validation. No real Production incident.",
+        this.#e.mode === "LIVE_DRILL"
+          ? "TEST/DRILL ONLY. No real Production incident."
+          : "TEST/DRILL ONLY. Local synthetic validation. No real Production incident.",
     });
     const event = {
       action: action.toUpperCase(),
@@ -704,8 +784,12 @@ export class OnCallDrill {
       payloadSha256: createHash("sha256")
         .update(JSON.stringify(payload))
         .digest("hex"),
-      routeRef: "local-loopback",
-      recipientSetRef: "synthetic-receiver",
+      routeRef:
+        this.#e.mode === "LIVE_DRILL" ? "approved-smtp" : "local-loopback",
+      recipientSetRef:
+        this.#e.mode === "LIVE_DRILL"
+          ? "approved-primary"
+          : "synthetic-receiver",
       severity: payload.severity,
       priority: payload.priority,
       testLabelVerified: true,
@@ -722,13 +806,25 @@ export class OnCallDrill {
     this.#audit({ type: "DRILL_DISPATCH_ATTEMPT", ...event });
     this.#save("STARTED");
     try {
-      await this.#call(action, payload);
+      const response = await this.#call(action, payload);
+      event.providerMessageRef = response?.provider_message_id ?? null;
       event.outcome = "ACCEPTED";
       event.providerAcceptedAtUtc = this.#time();
     } catch (error) {
-      event.outcome =
-        error?.message === "TIMEOUT_UNKNOWN" ? "TIMEOUT_UNKNOWN" : "FAILED";
-      if (error?.message === "TIMEOUT_UNKNOWN") throw error;
+      event.outcome = [
+        "TIMEOUT_UNKNOWN",
+        "SMTP_OPERATOR_REVIEW_REQUIRED",
+      ].includes(error?.message)
+        ? "TIMEOUT_UNKNOWN"
+        : "FAILED";
+      if (
+        [
+          "TIMEOUT_UNKNOWN",
+          "SMTP_OPERATOR_REVIEW_REQUIRED",
+          "SMTP_TRANSPORT_FAILED",
+        ].includes(error?.message)
+      )
+        throw error;
       fail(action === "trigger" ? "TRIGGER_FAILED" : "RESOLVE_FAILED");
     } finally {
       this.#audit({ type: "DRILL_DISPATCH_RESULT", ...event });
@@ -757,7 +853,10 @@ export class OnCallDrill {
       receipt.eventAction !== action ||
       !utc(receipt.receivedAt) ||
       receipt.incidentCount !== 1 ||
-      receipt.evidenceType !== "local_provider_receipt" ||
+      receipt.evidenceType !==
+        (this.#e.mode === "LIVE_DRILL"
+          ? "smtp_server_acceptance"
+          : "local_provider_receipt") ||
       (receipt.payloadSha256 !== undefined &&
         receipt.payloadSha256 !== dispatch.payloadSha256) ||
       Date.parse(receipt.receivedAt) < Date.parse(dispatch.dispatchedAtUtc) ||
@@ -767,15 +866,20 @@ export class OnCallDrill {
     this.#e.receiptEvents.push({
       action: action.toUpperCase(),
       correlationId: receipt.correlationId,
-      providerMessageRef: null,
+      providerMessageRef: receipt.provider_message_id ?? null,
       providerIncidentRef: receipt.providerIncidentRef,
-      receiptPointRef: "local-loopback",
+      receiptPointRef:
+        this.#e.mode === "LIVE_DRILL"
+          ? "smtp-server-acceptance"
+          : "local-loopback",
       receivedAtUtc: receipt.receivedAt,
       capturedAtUtc: this.#time(),
       verificationMethod:
-        this.#provider.id === "local-email-capture"
-          ? "LOCAL_FILE_READBACK"
-          : "LOCAL_HTTP_READBACK",
+        this.#e.mode === "LIVE_DRILL"
+          ? "SMTP_SERVER_ACCEPTANCE"
+          : this.#provider.id === "local-email-capture"
+            ? "LOCAL_FILE_READBACK"
+            : "LOCAL_HTTP_READBACK",
       verified: true,
       evidenceRef: `local:${action}:receipt`,
     });
@@ -808,7 +912,10 @@ export class OnCallDrill {
       if (correlationKey !== this.#config.correlationKey)
         fail("CORRELATION_MISMATCH");
       if (
-        kind !== "synthetic_human_ack" ||
+        kind !==
+          (this.#e.mode === "LIVE_DRILL"
+            ? "human_ack"
+            : "synthetic_human_ack") ||
         receiptConfirmed !== true ||
         !id(actorRef) ||
         !id(evidenceRef) ||
@@ -845,11 +952,13 @@ export class OnCallDrill {
         this.#e.humanEvents.push({
           event,
           actorRef,
-          identityEvidenceRef: null,
+          identityEvidenceRef:
+            this.#e.mode === "LIVE_DRILL" ? evidenceRef : null,
           correlationId: correlationKey,
           occurredAtUtc,
           capturedAtUtc: this.#time(),
-          channelRef: "local-operator",
+          channelRef:
+            this.#e.mode === "LIVE_DRILL" ? "email-operator" : "local-operator",
           evidenceRef,
           ackKind: kind,
           recordingMethod: "operator_recorded_acknowledgement",
@@ -862,6 +971,12 @@ export class OnCallDrill {
         correlationId: this.#config.correlationKey,
         kind,
         actorRef,
+        ...(this.#e.mode === "LIVE_DRILL"
+          ? {
+              recipient: input.recipient,
+              identityConfirmed: input.identityConfirmed,
+            }
+          : {}),
         receiptAtUtc,
         acknowledgedAtUtc,
         evidenceRef,
@@ -876,6 +991,31 @@ export class OnCallDrill {
       )
         fail("HUMAN_ACK_LATE");
     });
+  }
+  async escalate() {
+    if (
+      this.#busy ||
+      this.phase !== "HUMAN_ACK" ||
+      this.#provider?.id !== "smtp"
+    )
+      fail("INVALID_TRANSITION");
+    this.#busy = true;
+    try {
+      this.#audit({ type: "DRILL_ESCALATION_REQUESTED", atUtc: this.#time() });
+      const receipt = await this.#call("escalate", null);
+      this.#audit({
+        type: "DRILL_ESCALATION_RESULT",
+        outcome: receipt ? "ACCEPTED" : "NOT_REQUIRED",
+      });
+      this.#save();
+      return this.evidence;
+    } catch (error) {
+      this.#audit({ type: "DRILL_ESCALATION_REVIEW", code: safeCode(error) });
+      this.#save();
+      throw new Error(safeCode(error));
+    } finally {
+      this.#busy = false;
+    }
   }
   resolve(key) {
     return this.#step("RESOLVE", async () => {
@@ -912,7 +1052,7 @@ export class OnCallDrill {
         result: "PASS",
         atUtc: this.#time(),
       });
-      validateLocalEvidence(candidate);
+      validateDrillEvidence(candidate);
       const t = this.#e.timestamps;
       Object.assign(this.#e.metricsMs, {
         triggerToReceipt:

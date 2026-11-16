@@ -184,3 +184,23 @@ HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL
 IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId
 STAGING RECOVERY EXECUTION: BLOCKED – awaiting approved source/principal
 PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION
+
+## Externer SMTP-Transport, lokale Validierung 16.11.2026
+
+Ausgangspunkt: `fe5ceca02e15a95df354a765d4c8c2eeea358096` auf `docs/phase-3-operational-acceptance-plan`. Der bestehende Runner, RunStore, E-Mail-Renderer und Netzwerk-Guard wurden erweitert; es wurde keine zweite Drill-Architektur eingefuehrt.
+
+- SMTP-Suite: 37/37 Tests einschliesslich fuenf echter Loopback-Protokollfaelle. Fehlende Konfiguration, falsche Adressen/Modus/Schalter/Freigaben/Fenster, CC/BCC, STARTTLS/implizites TLS, Zertifikatsablehnung, Auth-/Verbindungsfehler, Timeout, Reject, unklare DATA-Annahme, alle Duplikate, Resume und Secret-Redaktion bestanden.
+- Gesamte Node-Suite: 199/199 bestanden mit `node --import ./scripts/oncall-network-guard.mjs --test tests/*.test.mjs`. Darin bestehende Drill-/Resume-/E-Mail-/Watchdog-/Recovery-Tests. Ein separater Prozess wurde unmittelbar nach SMTP-Annahme beendet; Resume versoehnte das persistierte Receipt ohne zweite Verbindung.
+- DR-Vitest: 17/17 bestanden in drei Dateien mit demselben Guard ueber NODE_OPTIONS. Keine Datenbankverbindung erforderlich.
+- Offline-Prisma-Generierung (`pnpm db:generate:offline-test`), TypeScript (`pnpm exec tsc --noEmit`), ESLint, Prettier fuer alle geaenderten Dateien, Dokumentationsvalidierung, lokale Linkpruefung, Secret-Scan, JavaScript-Syntax sowie Git-Diff-/Whitespace-Pruefung bestanden.
+- Preflight mit expliziten synthetischen Environment-Werten unter Guard erfolgreich; `--connect` wurde abgelehnt. Ohne erforderliche Konfiguration schliesst Preflight ebenfalls fail-closed. Preflight startet weder DNS noch SMTP.
+- Netzwerk: SMTP nur zu 127.0.0.1. Der Guard erlaubt auch TLS nur auf Loopback und lehnt deaktivierte Zertifikatspruefung ab. Die bestehenden Negativtests blockieren externe TCP-, TLS-, DNS-, HTTP-/Fetch- und UDP-Ziele. Temporäre CA/Schluessel werden lokal mit OpenSSL erzeugt und entfernt. Zertifikatspruefung bleibt auch im Test aktiv.
+- Credentials: ausschliesslich eindeutig synthetische Fixture-Werte. Fehlerantworten mit diesen Werten gelangen weder in Logs, Evidence noch Run-Dateien. Secret-Scan: keine Review-Funde. Nodemailer 10.5.0 ist exakt gepinnt und in der Lockdatei enthalten; der Paketdownload erfolgte separat aus der npm-Registry, nicht ueber SMTP.
+
+Kein externer SMTP-Aufruf und keine externe E-Mail. Keine echten Credentials, kein Push, kein Deployment und keine Production-/Staging-Aenderung. Applikations-Build und Datenbankintegration wurden fuer diese Operations-Skript-Aenderung nicht erneut ausgefuehrt. Der Prozess-Netzwerk-Guard ist kein Nachweis einer hostweiten Firewall. SMTP_ACCEPTED aus lokalen Tests belegt keine reale Mailboxzustellung; kein echter Human ACK oder realer Drill-Abschluss wurde erzeugt.
+
+EXTERNAL EMAIL TRANSPORT IMPLEMENTATION: LOCALLY VALIDATED
+
+HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL
+
+PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION

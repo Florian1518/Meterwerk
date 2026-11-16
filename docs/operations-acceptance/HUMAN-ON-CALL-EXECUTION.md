@@ -296,4 +296,22 @@ Run-State v1 liegt pro Run unter .local/oncall-drill/<run-id>/checkpoints als ve
 
 Befehle: pnpm drill:oncall:status -- <run-id>; pnpm drill:oncall:resume -- <run-id>; pnpm drill:oncall:cleanup -- <run-id> --discard-local.
 
-Der normale pnpm drill:oncall-Befehl setzt nie fort. Resume bindet denselben Run, Provider, Environment, Mode und Correlation-Key. Dispatch-Intent wird vor Transport checkpointed; bei unklarem Versand liest Resume den gespeicherten lokalen Provider-Receipt und prüft Payload-Hash, Aktion und Key. Bei fehlendem oder abweichendem Receipt wird fail-closed abgebrochen. ACK-Evidence kann nur als synthetic_human_ack reconciled werden. Finalisierte Evidence bleibt erhalten, außer --discard-finalized-local wird explizit verwendet. Ein nach Prozessabbruch verbleibendes Lock-Gate blockiert den Run zur lokalen Prüfung.
+Der normale Befehl `pnpm drill:oncall` setzt nie fort. Resume bindet denselben Run, Provider, Environment, Mode und Correlation-Key. Dispatch-Intent wird vor Transport checkpointed; bei unklarem Versand liest Resume den gespeicherten lokalen Provider-Receipt und prüft Payload-Hash, Aktion und Key. Bei fehlendem oder abweichendem Receipt wird fail-closed abgebrochen. ACK-Evidence kann nur als synthetic_human_ack reconciled werden. Finalisierte Evidence bleibt erhalten, außer --discard-finalized-local wird explizit verwendet. Ein nach Prozessabbruch verbleibendes Lock-Gate blockiert den Run zur lokalen Prüfung.
+
+## SMTP-Implementierung, lokal validiert am 16.11.2026
+
+Der [SMTP-Kanal](email-human-drill-channel.md) ist implementiert; die vorherige technische Komplettsperre wird fuer diesen Provider durch Run-State-, Allowlist-, Zeitfenster- und Versand-Gates ersetzt. **Dies ist kein Versandauftrag.** `DRY_RUN` und die bestehenden lokalen CLI-Befehle bleiben Standard. Die alte CLI nimmt weiterhin keinen Live-Versandauftrag entgegen.
+
+Vor einem separat genehmigten echten Lauf fehlen noch der bestaetigte SMTP-Host/Port/TLS-Modus, Secret-Injection fuer SMTP-Benutzer/Passwort, verifizierte Absenderberechtigung und Empfaengerzuordnung, die konkrete Drill-/Correlation-ID sowie eine ausdrueckliche Versandfreigabe im neuen Run-State. Das geplante Fenster bleibt 16.11.2026, 10:00 bis 10:30 Europe/Berlin (09:00 bis 09:30 UTC, Ende exklusiv); ausserhalb wird jede Sendung verweigert. Ein abgelaufenes Fenster erfordert neue Freigabe und versionierte Planung.
+
+`pnpm drill:oncall:email:preflight` prueft Konfiguration ohne DNS, Verbindung oder Nachricht. Der konkrete spaetere Live-Aufruf verwendet `createSmtpEmailProvider({store, env})` und den bestehenden `OnCallDrill` mit `mode: LIVE_DRILL`, `environment: drill` und persistierter `liveApproval`. Diese Aufgabe erzeugt keinen solchen freigegebenen Lauf. Die vollstaendige Gate-/Environment-Spezifikation steht im Kanaldokument.
+
+Bei unklarem SMTP-Ergebnis: keine Wiederholung, keine Loeschung der Reservierung, Operator Review anhand der Message-ID und serverseitiger Nachweise. Erfolgreiche SMTP-Annahme ist kein ACK. Echte Primary-Antwort und Identitaet werden manuell mit Evidence-Referenz dokumentiert; `synthetic_human_ack` ist in LIVE_DRILL gesperrt. Eskalation bleibt ein ausdruecklicher Operator-Schritt nach fuenf Minuten; ohne rechtzeitigen Primary ACK gibt es keinen erfolgreichen Abschluss des bisherigen Runner-Ablaufs.
+
+Bekannte Einschraenkung: Absender und Backup sind dieselbe Mailbox; keine mailbox-unabhaengige Ausfallsicherung. Keine externe E-Mail, kein externer SMTP-Aufruf, kein Push, Deployment oder Production-/Staging-Eingriff erfolgte bei der Implementierung.
+
+EXTERNAL EMAIL TRANSPORT IMPLEMENTATION: LOCALLY VALIDATED
+
+HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL
+
+PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION
