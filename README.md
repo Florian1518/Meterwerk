@@ -252,3 +252,5 @@ Der nächste operative Schritt ist als [Non-Production-Abnahmepaket](docs/operat
 Der isolierte Watchdog ist für einen Fünf-Minuten-Takt konfiguriert und sendet synthetische Meldungen an einen separaten Loopback-Empfänger. Zwei echte Schedule-Läufe und eine menschliche ACK im isolierten Drill sind belegt; eine verlässliche operative Taktung und Operational/SLA Alert Response bleiben unbewiesen. **PHASE 3 TECHNICAL ACCEPTANCE: CLOSED.** Verbindlicher Status, getestete SHAs und Grenzen stehen in der [finalen Abnahmematrix](docs/acceptance/PHASE-3-FINAL-ACCEPTANCE.md); Einrichtung und isolierte Tests im [Integrationsnachweis](docs/acceptance/INDEPENDENT-WATCHDOG-INTEGRATION.md).
 
 Aktuelle [Phase-3-Gesamtbewertung mit externen Restpunkten](docs/operations-acceptance/ASSESSMENT.md) und [Evidence Index](docs/operations-acceptance/EVIDENCE-INDEX.md): technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
+
+Der lokal validierte [E-Mail-Drill-Kanal](docs/operations-acceptance/email-human-drill-channel.md) nutzt ausschliesslich Datei-Mail-Capture; echter Human-On-Call-Drill und externer Versand bleiben gesperrt.

@@ -202,7 +202,10 @@ export function validateRunState(input) {
         r.action !== ["TRIGGER", "RESOLVE"][i] ||
         r.correlationId !== s.correlation_key ||
         r.verified !== true ||
-        r.verificationMethod !== "LOCAL_HTTP_READBACK" ||
+        r.verificationMethod !==
+          (s.provider === "local-email-capture"
+            ? "LOCAL_FILE_READBACK"
+            : "LOCAL_HTTP_READBACK") ||
         !identifier.safeParse(r.providerIncidentRef).success ||
         !utc.safeParse(r.receivedAtUtc).success,
     )

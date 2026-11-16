@@ -565,3 +565,7 @@ Jedes CONFIGURE erhöht die Revision, stoppt Polling, verwirft die aktuelle Diag
 ## Independent WAL Watchdog
 
 Der Watchdog ist ein eigener GitHub-Actions-Scheduler mit ausschliesslich lesendem Zugriff auf Workflow-Metadaten. Er ist von Anwendung, Datenbank und CI unabhaengig; der separate synthetische Loopback-Empfaenger belegt keine Betreiberzustellung. Fehlende oder veraltete Quelldaten ergeben keinen gesunden Zustand. Die zwei importierten WAL-Dateien dienen den isolierten Praedikatentests; der Offsite-Transport wird nicht integriert oder ausgefuehrt. Details und Abnahmegrenzen: [Integrationsnachweis](acceptance/INDEPENDENT-WATCHDOG-INTEGRATION.md).
+
+## E-Mail-Human-Drill-Kanal
+
+Der [provider-neutrale E-Mail-Adapter](operations-acceptance/email-human-drill-channel.md) implementiert das bestehende Drill-Interface mit dauerhaftem lokalem Capture, Empfaengerbindung und expliziter Eskalationspruefung. RunStore-Recovery verwendet Capture-Receipts; Human ACK und Transportannahme bleiben getrennt. Es gibt keine externe Transportimplementierung. LIVE bleibt fail-closed.

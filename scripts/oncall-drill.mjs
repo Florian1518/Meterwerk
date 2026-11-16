@@ -234,7 +234,10 @@ export function validateLocalEvidence(e) {
       r.receivedAtUtc !== e.timestamps[receiptField] ||
       r.action !== action ||
       r.verified !== true ||
-      r.verificationMethod !== "LOCAL_HTTP_READBACK" ||
+      r.verificationMethod !==
+        (e.provider === "local-email-capture"
+          ? "LOCAL_FILE_READBACK"
+          : "LOCAL_HTTP_READBACK") ||
       r.providerIncidentRef !== e.resolve.triggerProviderIncidentRef ||
       !utc(r.capturedAtUtc) ||
       !id(r.evidenceRef)
@@ -262,6 +265,25 @@ export function validateLocalEvidence(e) {
       e.localTargetsMs.receiptToAcknowledgement
   )
     fail("EVIDENCE_INCOMPLETE");
+  if (e.provider === "local-email-capture") {
+    const mail = e.email;
+    if (
+      !mail ||
+      mail.synthetic !== true ||
+      mail.real !== false ||
+      mail.transport_result !== "LOCAL_CAPTURE_ONLY" ||
+      mail.trigger_send_timestamp !== e.timestamps.deliveryAtUtc ||
+      mail.resolve_timestamp !== e.timestamps.resolveReceiptAtUtc ||
+      mail.primary_ack_timestamp !== e.timestamps.acknowledgedAtUtc ||
+      mail.provider_message_id !== "capture:trigger:" + e.runId ||
+      mail.resolve_message_id !== "capture:resolve:" + e.runId ||
+      !mail.email_from ||
+      !mail.primary_recipient ||
+      !mail.backup_recipient ||
+      mail.backup_independent !== (mail.email_from !== mail.backup_recipient)
+    )
+      fail("EVIDENCE_INCOMPLETE");
+  }
   return true;
 }
 
@@ -461,7 +483,12 @@ export class OnCallDrill {
     return runner;
   }
   get evidence() {
-    return structuredClone(this.#e);
+    return structuredClone({
+      ...this.#e,
+      ...(this.#provider?.emailEvidence
+        ? { email: this.#provider.emailEvidence() }
+        : {}),
+    });
   }
   get phase() {
     return this.#failed ? "FAILED" : (PHASES[this.#index] ?? "COMPLETED");
@@ -745,7 +772,10 @@ export class OnCallDrill {
       receiptPointRef: "local-loopback",
       receivedAtUtc: receipt.receivedAt,
       capturedAtUtc: this.#time(),
-      verificationMethod: "LOCAL_HTTP_READBACK",
+      verificationMethod:
+        this.#provider.id === "local-email-capture"
+          ? "LOCAL_FILE_READBACK"
+          : "LOCAL_HTTP_READBACK",
       verified: true,
       evidenceRef: `local:${action}:receipt`,
     });
@@ -798,6 +828,7 @@ export class OnCallDrill {
             Date.parse(t) > Date.parse(this.#time()))
         )
           fail("HUMAN_ACK_INVALID");
+      this.#provider?.validatePrimaryAck?.(input);
       Object.assign(this.#e.timestamps, {
         humanReceiptAtUtc: receiptAtUtc,
         acknowledgedAtUtc,

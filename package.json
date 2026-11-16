@@ -79,7 +79,8 @@
     "drill:oncall:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-drill.test.mjs tests/oncall-drill-resume.test.mjs && node --import ./scripts/oncall-network-guard.mjs scripts/oncall-drill-cli.mjs --validate-local",
     "drill:oncall:status": "node scripts/oncall-drill-cli.mjs status",
     "drill:oncall:resume": "node --import ./scripts/oncall-network-guard.mjs scripts/oncall-drill-cli.mjs resume",
-    "drill:oncall:cleanup": "node scripts/oncall-drill-cli.mjs cleanup"
+    "drill:oncall:cleanup": "node scripts/oncall-drill-cli.mjs cleanup",
+    "drill:email:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-email-provider.test.mjs tests/oncall-drill.test.mjs tests/oncall-drill-resume.test.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
