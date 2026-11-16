@@ -82,7 +82,8 @@
     "drill:oncall:cleanup": "node scripts/oncall-drill-cli.mjs cleanup",
     "drill:email:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-email-provider.test.mjs tests/oncall-drill.test.mjs tests/oncall-drill-resume.test.mjs",
     "drill:oncall:email:preflight": "node scripts/oncall-email-preflight.mjs",
-    "drill:smtp:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-smtp.test.mjs"
+    "drill:smtp:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-smtp.test.mjs",
+    "drill:oncall:email:verify": "node scripts/oncall-email-verify-cli.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
