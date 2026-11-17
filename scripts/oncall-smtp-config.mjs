@@ -9,6 +9,9 @@ export const validId = (value) =>
 export const digest = (value) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export function smtpConfiguration(env = process.env) {
+  const authMethod = env.ONCALL_SMTP_AUTH_METHOD ?? "AUTO";
+  if (!["AUTO", "LOGIN", "PLAIN", "CRAM-MD5"].includes(authMethod))
+    smtpFail("SMTP_AUTH_METHOD_INVALID");
   if (env.ONCALL_EMAIL_PROVIDER !== "smtp") smtpFail("SMTP_PROVIDER_REQUIRED");
   const host = env.ONCALL_SMTP_HOST;
   if (
@@ -43,6 +46,7 @@ export function smtpConfiguration(env = process.env) {
     smtpFail("SMTP_CC_BCC_FORBIDDEN");
   return {
     host,
+    authMethod,
     port: +env.ONCALL_SMTP_PORT,
     secure: env.ONCALL_SMTP_SECURE === "true",
     user: env.ONCALL_SMTP_USER,

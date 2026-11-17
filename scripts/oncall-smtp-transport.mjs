@@ -3,6 +3,7 @@ import MailComposer from "nodemailer/lib/mail-composer";
 
 export function smtpOptions(config) {
   return {
+    authMethod: config.authMethod === "AUTO" ? undefined : config.authMethod,
     host: config.host,
     port: config.port,
     secure: config.secure,
@@ -92,7 +93,12 @@ export async function sendSmtp({
         // Credentials are never sent unless Nodemailer confirms an encrypted channel.
         if (!connection.secure) return error({ code: "ETLS" });
         connection.login(
-          { user: config.user, pass: config.password },
+          {
+            user: config.user,
+            pass: config.password,
+            method:
+              config.authMethod === "AUTO" ? undefined : config.authMethod,
+          },
           (err) => {
             if (settled) return;
             if (err) return error(err);
