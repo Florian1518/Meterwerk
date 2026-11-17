@@ -16,7 +16,12 @@ import {
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { z } from "zod";
-import { PHASES, STATUS, validateDrillEvidence } from "./oncall-drill.mjs";
+import {
+  PHASES,
+  STATUS,
+  validateDrillEvidence,
+  emailAcceptance,
+} from "./oncall-drill.mjs";
 
 const fail = (code) => {
   throw new Error(code);
@@ -162,7 +167,7 @@ export function validateRunState(input) {
     s.real !== live ||
     (live &&
       (!s.live_approval ||
-        s.provider !== "smtp" ||
+        !["smtp", "resend"].includes(s.provider) ||
         s.settings.ack_deadline_ms !== 300000)) ||
     (!live && s.live_approval)
   )
@@ -232,7 +237,7 @@ export function validateRunState(input) {
         r.verified !== true ||
         r.verificationMethod !==
           (live
-            ? "SMTP_SERVER_ACCEPTANCE"
+            ? emailAcceptance(s.provider).toUpperCase()
             : s.provider === "local-email-capture"
               ? "LOCAL_FILE_READBACK"
               : "LOCAL_HTTP_READBACK") ||

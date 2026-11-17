@@ -33,19 +33,19 @@ Der [SMTP-Transport](../../scripts/oncall-smtp-transport.mjs) verwendet die exak
 
 ## Environment und Secret-Injection
 
-| Variable                | Bedeutung                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `ONCALL_EMAIL_PROVIDER` | Fuer SMTP exakt `smtp`                                                         |
-| `ONCALL_SMTP_HOST`      | Vom Betreiber bestaetigter SMTP-Hostname; keine URL                            |
-| `ONCALL_SMTP_PORT`      | Expliziter Port zwischen 1 und 65535                                           |
-| `ONCALL_SMTP_SECURE`    | Explizit `true` fuer implizites TLS oder `false` fuer verpflichtendes STARTTLS |
-| `ONCALL_SMTP_USER`      | Benutzername ausschliesslich aus Environment/Secret-Injection                  |
-| `ONCALL_SMTP_PASSWORD`  | Passwort/App-Passwort ausschliesslich aus Environment/Secret-Injection         |
-| `ONCALL_SMTP_AUTH_METHOD` | AUTO (Default), LOGIN, PLAIN oder CRAM-MD5; andere Werte werden abgelehnt |
-| `ONCALL_EMAIL_FROM`     | Exakt der geplante Absender                                                    |
-| `ONCALL_EMAIL_PRIMARY`  | Exakt der geplante Primary Recipient                                           |
-| `ONCALL_EMAIL_BACKUP`   | Exakt der geplante Backup Recipient                                            |
-| `ONCALL_EMAIL_SEND`     | Nur exakt `true` erfuellt diese einzelne Versandvorbedingung                   |
+| Variable                  | Bedeutung                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------ |
+| `ONCALL_EMAIL_PROVIDER`   | Fuer SMTP exakt `smtp`                                                         |
+| `ONCALL_SMTP_HOST`        | Vom Betreiber bestaetigter SMTP-Hostname; keine URL                            |
+| `ONCALL_SMTP_PORT`        | Expliziter Port zwischen 1 und 65535                                           |
+| `ONCALL_SMTP_SECURE`      | Explizit `true` fuer implizites TLS oder `false` fuer verpflichtendes STARTTLS |
+| `ONCALL_SMTP_USER`        | Benutzername ausschliesslich aus Environment/Secret-Injection                  |
+| `ONCALL_SMTP_PASSWORD`    | Passwort/App-Passwort ausschliesslich aus Environment/Secret-Injection         |
+| `ONCALL_SMTP_AUTH_METHOD` | AUTO (Default), LOGIN, PLAIN oder CRAM-MD5; andere Werte werden abgelehnt      |
+| `ONCALL_EMAIL_FROM`       | Exakt der geplante Absender                                                    |
+| `ONCALL_EMAIL_PRIMARY`    | Exakt der geplante Primary Recipient                                           |
+| `ONCALL_EMAIL_BACKUP`     | Exakt der geplante Backup Recipient                                            |
+| `ONCALL_EMAIL_SEND`       | Nur exakt `true` erfuellt diese einzelne Versandvorbedingung                   |
 
 CC/BCC sind unzulaessig, auch ueber Payload-Optionen. Eigene Envelope-, Header- oder To-Overrides werden abgelehnt. Abweichende Empfaenger oder Absender werden nicht normalisiert oder stillschweigend ersetzt.
 
@@ -116,3 +116,7 @@ Lokale Regression: `node --import ./scripts/oncall-network-guard.mjs --test test
 Validierungsstand dieser Erweiterung: 60 SMTP-Tests einschliesslich realer Loopback-TLS/Auth-Protokolltests bestanden; 566 allgemeine Tests bestanden. Prisma-Generierung, Typecheck, Lint und Build bestanden (Generierung/Build mit rein lokalem Codegen-DATABASE_URL-Platzhalter, keine Datenbankverbindung). Secret-Scan ohne Findings. `test:integration` bleibt durch die fehlende lokale Demo-Konfiguration geschuetzt blockiert; keine bestehende Datenbank wurde geseedet oder veraendert.
 
 Reale, ausschliesslich lesende TLS-/EHLO-Pruefung von `smtp.securewebsystems.net:465`: TLS 1.3, Zertifikatspruefung erfolgreich, AUTH PLAIN und LOGIN angeboten. Keine Authentifizierung mangels bereitgestellter geschuetzter Credentials. AUTO/LOGIN/PLAIN daher fuer dieses Konto noch NICHT GEPRUEFT; kein Erfolg und kein neuer AUTH-Fehler behauptet. Der Diagnose-CLI endet ohne Konfiguration mit CONFIG vor Netzwerkzugriff. Die vorher gemeldete AUTH-Ablehnung ist damit noch nicht abschliessend eingegrenzt. NO EMAIL SENT.
+
+## Resend-Erweiterung
+
+Der separate [Resend-Provider](resend-human-drill-channel.md) implementiert dasselbe Drill-/Evidence-/Resume-Interface mit eigenen Gates und Transport-Receipts. SMTP bleibt unveraendert. Konfiguration und rein lokaler Preflight sind dort beschrieben; keine externe API-Anfrage oder echte Nachricht wurde zur Vorbereitung ausgefuehrt.

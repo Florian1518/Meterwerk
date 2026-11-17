@@ -1,0 +1,62 @@
+# Resend Human-On-Call-Transport
+
+RESEND HUMAN-DRILL TRANSPORT: LOCALLY VALIDATED
+
+HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL
+
+Der [Resend-Provider](../../scripts/oncall-resend-provider.mjs) implementiert dasselbe Trigger-/Receipt-/Eskalations-/Resolve-/Evidence-Interface wie der SMTP-Provider. Runner und RunStore akzeptieren beide Provider explizit; SMTP-Konfiguration, Transport und bestehende Receipts bleiben unveraendert. API-Annahme ist weder Zustellnachweis noch Human ACK. Ein echter Account, gueltiger API-Key und verifizierte Absenderdomain wurden nicht vorausgesetzt oder geprueft. Es wurde keine externe Resend-API angesprochen und keine externe E-Mail versendet.
+
+## Konfiguration und Preflight
+
+| Variable                | Vorgabe                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `ONCALL_EMAIL_PROVIDER` | Exakt `resend`                                                                           |
+| `ONCALL_RESEND_API_KEY` | Ausschliesslich geschuetzt injizieren; niemals in Git, Logs, CLI-Argumente oder Evidence |
+| `ONCALL_EMAIL_FROM`     | Exakt `mahsa.serajian@fesch-elektrotechnik.de`                                           |
+| `ONCALL_EMAIL_PRIMARY`  | Exakt `mahsa.serajian02@gmail.com`                                                       |
+| `ONCALL_EMAIL_BACKUP`   | Exakt `mahsa.serajian@fesch-elektrotechnik.de`                                           |
+| `ONCALL_EMAIL_SEND`     | `false`; nur ein spaeter ausdruecklich genehmigter Live-Lauf darf `true` verwenden       |
+
+`pnpm drill:oncall:email:resend:preflight` prueft ausschliesslich Konfigurationssyntax und Adress-Allowlist. Kein Transport wird erstellt, kein DNS und kein HTTP-Request ausgefuehrt. Optionen wie `--send` oder `--connect` werden abgelehnt. Erfolg bestaetigt weder Gueltigkeit/Berechtigungen des API-Keys noch Domain-Verifikation, persistierte Freigabe oder Human-Drill-Abnahme. Fehler geben keine Variablenwerte aus. Die Konfiguration wird nicht aus einer Secret-Datei automatisch nachgeladen und nicht veraendert.
+
+## Versandgates
+
+`createResendEmailProvider({store, env, now})` wird explizit an `OnCallDrill` gebunden. Der bestehende Standard-CLI bleibt lokal; es gibt keinen neuen CLI-Versandbefehl. `DRY_RUN` nutzt weiterhin den lokalen Capture-Provider. Resend verweigert Versand in DRY_RUN auch bei gesetztem Key.
+
+Vor Reservierung und unmittelbar vor dem Request werden Konfiguration und Zustand aus dem gesperrten RunStore geprueft:
+
+- LIVE_DRILL, Environment `drill`, Provider `resend`, aktiver und fehlerfreier Run, passende Drill-/Run-/Correlation-ID und Runner-Phase.
+- Syntaktisch gueltiger Key, bestaetigter Absender/Primary/Backup, kein CC/BCC, keine Payload-Adress-, Envelope- oder Header-Overrides; exakt `ONCALL_EMAIL_SEND=true`.
+- Persistierte `live_approval`: `send_approved`, `provider_confirmed`, Freigabereferenz, `provider_binding`, Adressbindung und bestaetigtes Zeitfenster. `resendBinding` bindet Provider, festes HTTPS-Ziel und Adressen, niemals den Key oder dessen Hash.
+- Das freigegebene Zeitfenster muss exakt dem `EMAIL_PLAN` entsprechen; Start inklusive, Ende exklusiv. Der vorhandene Plan vom 16.11.2026 ist abgelaufen und wird nicht automatisch erneuert. Ein spaeterer echter Drill braucht einen neu freigegebenen Plan samt dazu passender persistierter Freigabe.
+- Trigger und Resolve brauchen den persistierten Dispatch-Intent mit passendem Payload-Hash. Eskalation ist nur nach Trigger, waehrend HUMAN_ACK und nach der Fuenf-Minuten-Frist ohne rechtzeitigen Primary ACK erlaubt.
+
+Die technische Key-Gueltigkeit kann offline nicht bestaetigt werden; beim spaeter freigegebenen Request bleibt Resend dafuer massgeblich. 401/403 werden als AUTH_FAILED erfasst. Ein Preflight-Erfolg ist keine Versandfreigabe.
+
+## Transport, Evidence und Resume
+
+Der [Transport](../../scripts/oncall-resend-transport.mjs) nutzt direkt `POST https://api.resend.com/emails` mit Bearer-Authentifizierung, Textinhalt und `Idempotency-Key`. Vertrag: [offizielle Resend-Send-Email-Dokumentation](https://resend.com/docs/api-reference/emails/send-email). Kein SDK und damit keine SDK-Retries. Keine Redirects oder per Environment konfigurierbaren Endpoints. Nur Tests injizieren eine Request-Funktion, die einen Mock oder HTTP-Server auf `127.0.0.1` anspricht. Der unveraenderte Netzwerk-Guard blockiert externe Ziele und DNS.
+
+Trigger und Resolve verwenden denselben Correlation-Key, Eskalation ebenfalls. Je Aktion gibt es einen eigenen deterministischen Idempotency-Key. Vor Netzwerkzugriff wird exklusiv `resend/<aktion>/intent.json` reserviert; danach wird ein versiegeltes `result.json` atomar geschrieben. Jede Aktion hat hoechstens einen Versuch, auch nach Ablehnung oder Prozessneustart. Die lokale Reservierung verhindert Wiederholung unabhaengig von Resends zeitlich begrenzter Idempotenz.
+
+`email.transportEvents` enthaelt Provider, Aktion, Drill-/Correlation-ID, Empfaenger, Versuch-/API-Annahmezeitpunkt, Payload-Hash, Idempotency-Key, `provider_message_id`, `http_status`, `api_result`, `transport_result` und `ambiguity_state`. Als Provider-ID wird ausschliesslich eine UUID aus einer erfolgreichen 200/201-Antwort akzeptiert. Antworttexte, API-Keys, Authorization-Header, Fehlerobjekte und Response-Header werden nie persistiert oder geloggt. Antwortgroesse maximal 4096 Bytes. Die bestehende Spalte `server_accept_timestamp` bedeutet fuer Resend API-Annahme, nicht Postfachzustellung. Receipts tragen `resend_api_acceptance` / `RESEND_API_ACCEPTANCE`.
+
+| Ergebnis                                                                                     | Behandlung                                                     |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| HTTP 200/201 mit gueltiger ID                                                                | RESEND_ACCEPTED; persistierte lokale Receipt ist wieder lesbar |
+| HTTP 401/403                                                                                 | AUTH_FAILED; kein Retry                                        |
+| HTTP 429                                                                                     | RATE_LIMITED; kein Retry und kein automatisches Retry-After    |
+| Eindeutige 400/404/405/413/422                                                               | API_REJECTED; kein Retry                                       |
+| HTTP 5xx                                                                                     | API_SERVER_ERROR; OPERATOR_REVIEW_REQUIRED                     |
+| Timeout, Verbindungsabbruch nach Requestbeginn, sonstige Antwort oder fehlende/ungueltige ID | Versandstatus unklar; OPERATOR_REVIEW_REQUIRED                 |
+| Freigabe vor Request widerrufen                                                              | GATE_REVOKED; kein Request                                     |
+
+Ein Intent ohne Ergebnis nach Absturz ist unklar und sperrt weitere Versandaktionen. Eine bereits dauerhaft gespeicherte Annahme kann der Runner nach Absturz vor seinem Checkpoint ohne neuen Request rekonstruieren. Resume liest nur lokale Receipts; es fragt keinen externen API-Status ab. Human ACK wird niemals aus API-Erfolg erzeugt. Der externe Abnahmestatus bleibt unveraendert PENDING REAL HUMAN DRILL.
+
+## Lokale Validierung
+
+`pnpm drill:resend:validate` startet die Tests mit dem Offline-Netzwerk-Guard. Die Tests verwenden ausschliesslich einen erkennbaren synthetischen Nicht-Key, Request-Mocks und einen lokalen Fake-Endpoint. LIVE_DRILL-Gates werden nur in temporaeren Test-RunStores mit injizierter historischer Uhr und synthetischer Freigabe geprueft; dies ist keine reale Freigabe oder Human-Evidence. Testdateien werden anschliessend entfernt.
+
+Abgedeckt: fehlender/ungueltiger Key und Provider, Absender/Empfaenger, fehlende Freigabe, Send-Switch, Zeitfenster, HTTP-Fehler, Timeout/Abort, unklarer Status, Secret-Redaction, kein Retry, Duplikate/Konkurrenz, Crash/Resume, Provider-ID/API-Ergebnis, Trigger-/Resolve-Korrelation sowie Preflight ohne Netz und unveraenderte externe Netzsperre. SMTP- und bestehende Drill-Regressionen laufen zusaetzlich. Keine Account-Erstellung, Secrets, produktive Konfigurationsaenderung, Push oder Deployment gehoeren zu dieser Vorbereitung.
+
+Validierungsnachweis: 42 Resend-Tests und 139 bestehende SMTP-/Drill-/Resume-/Capture-Tests bestanden unter dem unveraenderten Netzwerk-Guard. 566 allgemeine Test-Assertions bestanden; ein Windows-EPERM bei der temporaeren Datenbankbereinigung wurde durch einen erfolgreichen isolierten Wiederholungslauf bestaetigt. Prisma-Generierung, TypeScript, ESLint, Build, Prettier fuer geaenderte Dateien, Dokumentationslinks/-validierung und Secret-Scan bestanden (0 Findings). Generierung und Build verwendeten ausschliesslich einen lokalen Codegen-DATABASE_URL-Platzhalter, keine echte Datenbankkonfiguration. Die separate `test:integration`-Kette bleibt ohne lokale Demo-Konfiguration durch ihre Schutzpruefung blockiert. Kein Seed und keine Aenderung bestehender Datenbanken oder Secret-Dateien.

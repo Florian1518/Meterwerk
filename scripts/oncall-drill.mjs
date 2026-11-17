@@ -27,7 +27,11 @@ const fail = (code) => {
   throw new Error(code);
 };
 const RESTORE_TOKEN = Symbol("validated-run-store-restore");
+export const emailAcceptance = (provider) =>
+  provider === "resend" ? "resend_api_acceptance" : "smtp_server_acceptance";
 const codes = new Set([
+  "RESEND_OPERATOR_REVIEW_REQUIRED",
+  "RESEND_TRANSPORT_FAILED",
   "SMTP_OPERATOR_REVIEW_REQUIRED",
   "SMTP_TRANSPORT_FAILED",
   "PROVIDER_UNCONFIGURED",
@@ -88,7 +92,7 @@ export function checkPreconditions(config, provider) {
   if (!["DRY_RUN", "LIVE", "LIVE_DRILL"].includes(mode)) fail("INVALID_MODE");
   if (mode === "LIVE_DRILL") {
     if (
-      provider?.id !== "smtp" ||
+      !["smtp", "resend"].includes(provider?.id) ||
       provider.scope !== "external" ||
       config.environment !== "drill" ||
       config.ackDeadlineMs !== 300000 ||
@@ -258,7 +262,7 @@ export function validateDrillEvidence(e) {
       r.verified !== true ||
       r.verificationMethod !==
         (live
-          ? "SMTP_SERVER_ACCEPTANCE"
+          ? emailAcceptance(e.provider).toUpperCase()
           : e.provider === "local-email-capture"
             ? "LOCAL_FILE_READBACK"
             : "LOCAL_HTTP_READBACK") ||
@@ -292,17 +296,25 @@ export function validateDrillEvidence(e) {
   if (live) {
     const events = e.email?.transportEvents;
     if (
-      e.provider !== "smtp" ||
+      !["smtp", "resend"].includes(e.provider) ||
       !Array.isArray(events) ||
       e.humanEvents.some(
         (h) => h.actorRef !== "primary-recipient" || !id(h.identityEvidenceRef),
       ) ||
       events.some(
         (t) =>
-          t.provider !== "smtp" ||
+          t.provider !== e.provider ||
           t.drill_id !== e.runId ||
           t.correlation_key !== e.correlationId ||
-          t.transport_result !== "SMTP_ACCEPTED" ||
+          t.transport_result !==
+            (e.provider === "resend" ? "RESEND_ACCEPTED" : "SMTP_ACCEPTED") ||
+          (e.provider === "resend" &&
+            (t.api_result !== "RESEND_ACCEPTED" ||
+              ![200, 201].includes(t.http_status) ||
+              typeof t.provider_message_id !== "string" ||
+              !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+                t.provider_message_id,
+              ))) ||
           t.ambiguity_state !== "NONE" ||
           !utc(t.server_accept_timestamp),
       ) ||
@@ -749,7 +761,7 @@ export class OnCallDrill {
         !utc(receipt.receivedAt) ||
         receipt.evidenceType !==
           (this.#e.mode === "LIVE_DRILL"
-            ? "smtp_server_acceptance"
+            ? emailAcceptance(this.#e.provider)
             : "local_provider_receipt")
       )
         fail("RECOVERY_DELIVERY_UNKNOWN");
@@ -785,7 +797,9 @@ export class OnCallDrill {
         .update(JSON.stringify(payload))
         .digest("hex"),
       routeRef:
-        this.#e.mode === "LIVE_DRILL" ? "approved-smtp" : "local-loopback",
+        this.#e.mode === "LIVE_DRILL"
+          ? `approved-${this.#e.provider}`
+          : "local-loopback",
       recipientSetRef:
         this.#e.mode === "LIVE_DRILL"
           ? "approved-primary"
@@ -814,6 +828,7 @@ export class OnCallDrill {
       event.outcome = [
         "TIMEOUT_UNKNOWN",
         "SMTP_OPERATOR_REVIEW_REQUIRED",
+        "RESEND_OPERATOR_REVIEW_REQUIRED",
       ].includes(error?.message)
         ? "TIMEOUT_UNKNOWN"
         : "FAILED";
@@ -821,7 +836,9 @@ export class OnCallDrill {
         [
           "TIMEOUT_UNKNOWN",
           "SMTP_OPERATOR_REVIEW_REQUIRED",
+          "RESEND_OPERATOR_REVIEW_REQUIRED",
           "SMTP_TRANSPORT_FAILED",
+          "RESEND_TRANSPORT_FAILED",
         ].includes(error?.message)
       )
         throw error;
@@ -855,7 +872,7 @@ export class OnCallDrill {
       receipt.incidentCount !== 1 ||
       receipt.evidenceType !==
         (this.#e.mode === "LIVE_DRILL"
-          ? "smtp_server_acceptance"
+          ? emailAcceptance(this.#e.provider)
           : "local_provider_receipt") ||
       (receipt.payloadSha256 !== undefined &&
         receipt.payloadSha256 !== dispatch.payloadSha256) ||
@@ -870,13 +887,13 @@ export class OnCallDrill {
       providerIncidentRef: receipt.providerIncidentRef,
       receiptPointRef:
         this.#e.mode === "LIVE_DRILL"
-          ? "smtp-server-acceptance"
+          ? emailAcceptance(this.#e.provider).replaceAll("_", "-")
           : "local-loopback",
       receivedAtUtc: receipt.receivedAt,
       capturedAtUtc: this.#time(),
       verificationMethod:
         this.#e.mode === "LIVE_DRILL"
-          ? "SMTP_SERVER_ACCEPTANCE"
+          ? emailAcceptance(this.#e.provider).toUpperCase()
           : this.#provider.id === "local-email-capture"
             ? "LOCAL_FILE_READBACK"
             : "LOCAL_HTTP_READBACK",
@@ -996,7 +1013,7 @@ export class OnCallDrill {
     if (
       this.#busy ||
       this.phase !== "HUMAN_ACK" ||
-      this.#provider?.id !== "smtp"
+      !["smtp", "resend"].includes(this.#provider?.id)
     )
       fail("INVALID_TRANSITION");
     this.#busy = true;
