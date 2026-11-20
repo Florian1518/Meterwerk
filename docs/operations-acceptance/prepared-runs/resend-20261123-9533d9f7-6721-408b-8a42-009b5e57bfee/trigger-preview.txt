@@ -1,0 +1,11 @@
+PLANNED PREVIEW ? NOT SENT; timestamp is planned, not observed.
+[METERWERK TEST/DRILL] resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee – Critical Alert
+
+TEST / DRILL – KEINE ECHTE STÖRUNG
+Drill-ID: resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+Environment: drill
+Correlation-Key: drill:ab224de3-39f5-486e-8689-15545bb4b8b6
+Severity: critical
+UTC: 2026-11-23T09:00:00.000Z
+Lokale Zeit: 23.11.26, 10:00:00 MEZ (Europe/Berlin)
+Bitte innerhalb von 5 Minuten mit ACK resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee antworten.

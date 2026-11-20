@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { EMAIL_PLAN } from "./oncall-email-provider.mjs";
+import { RESEND_PLANNED_DRILL } from "./oncall-resend-planned-drill.mjs";
 
 export const RESEND_ENDPOINT = "https://api.resend.com/emails";
 export const resendFail = (code) => {
@@ -87,10 +88,18 @@ export function assertResendGate({
     approval.backup !== EMAIL_PLAN.backup_recipient
   )
     resendFail("APPROVED_RECIPIENT_MISMATCH");
+  const planned = state.run_id === RESEND_PLANNED_DRILL.drill_id;
+  if (
+    planned &&
+    (state.correlation_key !== RESEND_PLANNED_DRILL.correlation_key ||
+      approval.reference !== RESEND_PLANNED_DRILL.approval_reference)
+  )
+    resendFail("PLANNED_DRILL_BINDING_MISMATCH");
+  const window = planned ? RESEND_PLANNED_DRILL : EMAIL_PLAN;
   if (
     approval.window_confirmed !== true ||
-    approval.window_start !== EMAIL_PLAN.window_start ||
-    approval.window_end !== EMAIL_PLAN.window_end
+    approval.window_start !== window.window_start ||
+    approval.window_end !== window.window_end
   )
     resendFail("CONFIRMED_WINDOW_REQUIRED");
   const at = Date.parse(now);

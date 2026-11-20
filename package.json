@@ -86,7 +86,7 @@
     "drill:oncall:email:verify": "node scripts/oncall-email-verify-cli.mjs",
     "drill:oncall:email:diagnose": "node scripts/oncall-email-diagnose-cli.mjs",
     "drill:oncall:email:resend:preflight": "node scripts/oncall-resend-preflight.mjs",
-    "drill:resend:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-resend.test.mjs"
+    "drill:resend:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-resend.test.mjs tests/oncall-resend-preparation.test.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

@@ -257,4 +257,6 @@ Der lokal validierte [E-Mail-Drill-Kanal](docs/operations-acceptance/email-human
 
 Der vorbereitete [Resend-Human-Drill-Provider](docs/operations-acceptance/resend-human-drill-channel.md) ergaenzt SMTP bei unveraendertem Standard DRY_RUN. `pnpm drill:oncall:email:resend:preflight` prueft nur Konfiguration ohne Request; `pnpm drill:resend:validate` testet mit Netzwerk-Guard und lokalen Fakes. `ONCALL_EMAIL_SEND=false` bleibt die sichere Vorgabe. Lokale Validierung ersetzt keinen echten Human-On-Call-Drill und keine spaetere Versandfreigabe.
 
-Der aktuelle Drill-Absender ist `alerts@alerts.meterwerk.store`; Primary und Backup bleiben unveraendert. Das historische Fenster vom 16.11.2026 ist abgelaufen: kein aktuelles Live-Zeitfenster, keine Versandfreigabe. Ein spaeterer Live-Lauf braucht einen neu genehmigten versionierten Plan und eine passende persistierte Freigabe.
+Der aktuelle Drill-Absender ist `alerts@alerts.meterwerk.store`; Primary und Backup bleiben unveraendert. Das allgemeine historische Fenster vom 16.11.2026 ist abgelaufen und erteilt keine aktuelle Versandfreigabe. Ein spaeterer Live-Lauf braucht einen neu genehmigten versionierten Plan und eine passende persistierte Freigabe.
+
+Ein einzelner [Resend-Drill am 23.11.2026](docs/operations-acceptance/RESEND-DRILL-20261123.md) ist separat vorbereitet (10:00?10:30 Europe/Berlin), nicht ausgefuehrt. Der Send-Schalter bleibt `false`; die offene Abschlusslogik nach Eskalation ist im Plan dokumentiert.

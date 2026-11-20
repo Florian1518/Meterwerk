@@ -1,0 +1,20 @@
+{
+  "record_kind": "PREPARED_EVIDENCE_WORKSHEET_NOT_EXECUTION",
+  "run_id": "resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee",
+  "correlation_id": "drill:ab224de3-39f5-486e-8689-15545bb4b8b6",
+  "window_start": "2026-11-23T09:00:00.000Z",
+  "window_end": "2026-11-23T09:30:00.000Z",
+  "timezone": "Europe/Berlin",
+  "trigger_send_time_utc": null,
+  "resend_provider_message_id": null,
+  "primary_receipt_delivery_evidence": null,
+  "human_ack_timestamp_utc": null,
+  "human_ack_evidence_reference": null,
+  "escalation_required": null,
+  "escalation_message_id": null,
+  "escalation_path_documentation": null,
+  "resolve_message_id": null,
+  "final_result": "NOT_EXECUTED",
+  "reviewer_confirmation": null,
+  "reviewer_timestamp_utc": null
+}
