@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { z } from "zod";
+import { validateLiveAckEvidence } from "./oncall-ack-evidence.mjs";
 import {
   PHASES,
   STATUS,
@@ -289,11 +290,19 @@ export function validateRunState(input) {
           h.ackKind !== (live ? "human_ack" : "synthetic_human_ack") ||
           h.correlationId !== s.correlation_key,
       ) ||
-      Date.parse(s.timestamps.acknowledgedAtUtc) -
-        Date.parse(s.timestamps.deliveryAtUtc) >
-        s.settings.ack_deadline_ms
+      (!live &&
+        Date.parse(s.timestamps.acknowledgedAtUtc) -
+          Date.parse(s.timestamps.deliveryAtUtc) >
+          s.settings.ack_deadline_ms)
     )
       fail("STATE_EVIDENCE_INVALID");
+    if (live) {
+      try {
+        validateLiveAckEvidence(e, s.live_approval);
+      } catch {
+        fail("STATE_EVIDENCE_INVALID");
+      }
+    }
   } else if (e.humanEvents.length && s.terminal_status !== "ABORTED")
     fail("STATE_EVIDENCE_INVALID");
   if (

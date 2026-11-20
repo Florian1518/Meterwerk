@@ -16,5 +16,12 @@
   "resolve_message_id": null,
   "final_result": "NOT_EXECUTED",
   "reviewer_confirmation": null,
-  "reviewer_timestamp_utc": null
+  "reviewer_timestamp_utc": null,
+  "ack_actor": null,
+  "ack_recipient": null,
+  "ack_path": null,
+  "primary_ack_missing": null,
+  "backup_escalation_sent": null,
+  "backup_ack_timestamp": null,
+  "resolve_authorized_by_ack_path": null
 }

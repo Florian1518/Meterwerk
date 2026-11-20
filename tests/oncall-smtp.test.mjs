@@ -800,3 +800,75 @@ test("process crash after SMTP acceptance resumes from durable receipt without a
     store.close();
   }
 });
+for (const backup of [false, true]) {
+  test(`synthetic SMTP fixture: ${backup ? "backup after escalation" : "primary"} ACK authorizes Resolve`, async (t) => {
+    const f = fixture(t),
+      base = join(f.directory, "ack-runs");
+    let store = new RunStore(base, "smtp-test", { create: true });
+    const config = {
+      drillId: "smtp-test",
+      correlationKey: "drill:smtp-test",
+      mode: "LIVE_DRILL",
+      environment: "drill",
+      liveApproval: approval(f.env),
+    };
+    const provider = () =>
+      createSmtpEmailProvider({
+        store,
+        env: f.env,
+        now: f.now,
+        Connection: f.Connection,
+      });
+    let runner = new OnCallDrill(config, {
+      provider: provider(),
+      persistence: store,
+      auditPath: store.auditPath,
+      now: f.now,
+    });
+    try {
+      await runner.precheck();
+      await runner.trigger();
+      await runner.deliveryReceipt();
+      if (backup) {
+        f.set("2026-11-16T09:05:00.000Z");
+        await runner.escalate();
+      }
+      f.set(backup ? "2026-11-16T09:06:00.000Z" : "2026-11-16T09:01:00.000Z");
+      await runner.humanAck({
+        runId: config.drillId,
+        correlationKey: config.correlationKey,
+        kind: "human_ack",
+        actorRef: backup ? "backup-recipient" : "primary-recipient",
+        recipient: backup
+          ? EMAIL_PLAN.backup_recipient
+          : EMAIL_PLAN.primary_recipient,
+        identityConfirmed: true,
+        evidenceRef: "synthetic:test-observation",
+        receiptConfirmed: true,
+        receiptAtUtc: f.now(),
+        acknowledgedAtUtc: f.now(),
+      });
+      store.close();
+      store = new RunStore(base, "smtp-test");
+      runner = await OnCallDrill.resume(config, {
+        provider: provider(),
+        persistence: store,
+        now: f.now,
+      });
+      await runner.resolve(config.correlationKey);
+      await runner.resolveReceipt();
+      await runner.finalize();
+      assert.equal(
+        runner.evidence.ack_path,
+        backup ? "backup_ack_after_escalation" : "primary_ack",
+      );
+      assert.equal(runner.evidence.result, "PASS");
+      assert.equal(
+        f.events.filter((e) => e.kind === "send").length,
+        backup ? 3 : 2,
+      );
+    } finally {
+      store.close();
+    }
+  });
+}

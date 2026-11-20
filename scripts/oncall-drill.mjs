@@ -3,6 +3,11 @@ import { dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { appendAudit, createNotification } from "./wal-watchdog.mjs";
 
+import {
+  liveAckFields,
+  validateLiveAckEvidence,
+} from "./oncall-ack-evidence.mjs";
+
 export const PHASES = Object.freeze([
   "PRECHECK",
   "TRIGGER",
@@ -288,18 +293,29 @@ export function validateDrillEvidence(e) {
   if (
     !Number.isSafeInteger(e.localTargetsMs?.receiptToAcknowledgement) ||
     e.localTargetsMs.receiptToAcknowledgement <= 0 ||
-    Date.parse(e.timestamps.acknowledgedAtUtc) -
-      Date.parse(e.timestamps.deliveryAtUtc) >
-      e.localTargetsMs.receiptToAcknowledgement
+    (!live &&
+      Date.parse(e.timestamps.acknowledgedAtUtc) -
+        Date.parse(e.timestamps.deliveryAtUtc) >
+        e.localTargetsMs.receiptToAcknowledgement)
   )
     fail("EVIDENCE_INCOMPLETE");
   if (live) {
+    try {
+      validateLiveAckEvidence(e, {
+        primary: e.email?.primary_recipient,
+        backup: e.email?.backup_recipient,
+      });
+    } catch {
+      fail("EVIDENCE_INCOMPLETE");
+    }
     const events = e.email?.transportEvents;
     if (
       !["smtp", "resend"].includes(e.provider) ||
       !Array.isArray(events) ||
       e.humanEvents.some(
-        (h) => h.actorRef !== "primary-recipient" || !id(h.identityEvidenceRef),
+        (h) =>
+          !["primary-recipient", "backup-recipient"].includes(h.actorRef) ||
+          !id(h.identityEvidenceRef),
       ) ||
       events.some(
         (t) =>
@@ -557,6 +573,7 @@ export class OnCallDrill {
         recoveredFromAudit: true,
         recipient: ack.recipient,
         identityConfirmed: ack.identityConfirmed,
+        runId: state.run_id,
       });
     }
     return runner;
@@ -662,7 +679,8 @@ export class OnCallDrill {
   }
   async #step(phase, action) {
     // Concurrent calls are rejected without corrupting an in-flight audit.
-    if (this.#busy) fail("INVALID_TRANSITION");
+    if (this.#busy || this.#failed || this.#index === PHASES.length)
+      fail("INVALID_TRANSITION");
     this.#busy = true;
     try {
       if (this.#failed || this.phase !== phase) fail("INVALID_TRANSITION");
@@ -952,7 +970,13 @@ export class OnCallDrill {
             Date.parse(t) > Date.parse(this.#time()))
         )
           fail("HUMAN_ACK_INVALID");
-      this.#provider?.validatePrimaryAck?.(input);
+      const backupAck = actorRef === "backup-recipient";
+      if (backupAck && this.#e.mode !== "LIVE_DRILL") fail("HUMAN_ACK_INVALID");
+      if (this.#e.mode === "LIVE_DRILL") {
+        if (typeof this.#provider?.validateHumanAck !== "function")
+          fail("HUMAN_ACK_INVALID");
+        this.#provider.validateHumanAck(input);
+      } else this.#provider?.validatePrimaryAck?.(input);
       Object.assign(this.#e.timestamps, {
         humanReceiptAtUtc: receiptAtUtc,
         acknowledgedAtUtc,
@@ -978,6 +1002,16 @@ export class OnCallDrill {
             this.#e.mode === "LIVE_DRILL" ? "email-operator" : "local-operator",
           evidenceRef,
           ackKind: kind,
+          ...(this.#e.mode === "LIVE_DRILL"
+            ? {
+                runId: this.#e.runId,
+                recipient: input.recipient,
+                identityConfirmed: input.identityConfirmed,
+                ackPath: backupAck
+                  ? "backup_ack_after_escalation"
+                  : "primary_ack",
+              }
+            : {}),
           recordingMethod: "operator_recorded_acknowledgement",
         });
       }
@@ -1002,11 +1036,17 @@ export class OnCallDrill {
       });
       // Preserve late observations in both audit and failure evidence.
       if (
+        !backupAck &&
         Date.parse(acknowledgedAtUtc) -
           Date.parse(this.#e.timestamps.deliveryAtUtc) >
-        this.#config.ackDeadlineMs
+          this.#config.ackDeadlineMs
       )
         fail("HUMAN_ACK_LATE");
+      if (this.#e.mode === "LIVE_DRILL")
+        Object.assign(
+          this.#e,
+          liveAckFields(this.evidence, this.#config.liveApproval),
+        );
     });
   }
   async escalate() {
@@ -1037,6 +1077,8 @@ export class OnCallDrill {
   resolve(key) {
     return this.#step("RESOLVE", async () => {
       if (key !== this.#config.correlationKey) fail("CORRELATION_MISMATCH");
+      if (this.#e.mode === "LIVE_DRILL")
+        validateLiveAckEvidence(this.evidence, this.#config.liveApproval);
       await this.#dispatch("resolve");
     });
   }

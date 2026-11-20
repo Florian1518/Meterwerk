@@ -109,5 +109,12 @@
     "reviewedAtUtc": null,
     "decision": null,
     "evidenceRef": null
-  }
+  },
+  "ack_actor": null,
+  "ack_recipient": null,
+  "ack_path": null,
+  "primary_ack_missing": null,
+  "backup_escalation_sent": null,
+  "backup_ack_timestamp": null,
+  "resolve_authorized_by_ack_path": null
 }

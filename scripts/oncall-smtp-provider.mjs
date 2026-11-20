@@ -219,11 +219,19 @@ export function createSmtpEmailProvider({
         options,
       );
     },
-    validatePrimaryAck: (input) => {
+    validateHumanAck: (input) => {
+      const backup = input?.actorRef === "backup-recipient";
+      const current = state();
       if (
         input?.kind !== "human_ack" ||
-        input.recipient !== EMAIL_PLAN.primary_recipient ||
-        input.actorRef !== "primary-recipient" ||
+        input.recipient !==
+          (backup
+            ? EMAIL_PLAN.backup_recipient
+            : EMAIL_PLAN.primary_recipient) ||
+        (!backup && input.actorRef !== "primary-recipient") ||
+        (backup &&
+          (input.runId !== current.run_id ||
+            input.correlationKey !== current.correlation_key)) ||
         input.identityConfirmed !== true
       )
         smtpFail("HUMAN_ACK_INVALID");
