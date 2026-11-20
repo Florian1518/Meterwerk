@@ -18,6 +18,20 @@ import {
 import { RunStore } from "../scripts/oncall-run-store.mjs";
 import { networkGuardStats } from "../scripts/oncall-network-guard.mjs";
 
+test("approved addresses and derived backup independence", (t) => {
+  assert.equal(EMAIL_PLAN.email_from, "alerts@alerts.meterwerk.store");
+  assert.equal(EMAIL_PLAN.primary_recipient, "mahsa.serajian02@gmail.com");
+  assert.equal(
+    EMAIL_PLAN.backup_recipient,
+    "mahsa.serajian@fesch-elektrotechnik.de",
+  );
+  const f = setup(t);
+  assert.equal(f.reopen().emailEvidence().backup_independent, true);
+  const shared = setup(t);
+  shared.config.email_from = shared.config.backup_recipient;
+  assert.equal(shared.reopen().emailEvidence().backup_independent, false);
+});
+
 function setup(t) {
   const directory = mkdtempSync(join(tmpdir(), "email-drill-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -85,7 +99,7 @@ test("trigger/resolve templates, correlation, evidence and duplicate prevention 
   assert.equal(e.escalation_required, false);
   assert.equal(e.primary_ack_timestamp, "2026-11-16T09:04:00.000Z");
   assert.equal(e.resolve_message_id, resolve.provider_message_id);
-  assert.equal(e.backup_independent, false);
+  assert.equal(e.backup_independent, true);
 });
 
 test("missing and late primary ACK require escalation at exactly five minutes, durable before/after escalation", (t) => {

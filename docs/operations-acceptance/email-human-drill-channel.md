@@ -10,16 +10,16 @@ Es besteht kein Versandauftrag. Diese Implementierung wurde ausschliesslich mit 
 
 ## Genehmigungsgrundlage, keine aktive Freigabe
 
-| Feld       | Geplante Bindung                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| Absender   | mahsa.serajian@fesch-elektrotechnik.de                                                           |
-| Primary    | Mahsa, mahsa.serajian02@gmail.com                                                                |
-| Backup     | Florian, mahsa.serajian@fesch-elektrotechnik.de                                                  |
-| Fenster    | 16.11.2026, 10:00 bis 10:30 Europe/Berlin; 09:00 bis 09:30 UTC                                   |
-| ACK-Frist  | 5 Minuten ab bestaetigter SMTP-Annahme                                                           |
-| Eskalation | Fruehestens 10:05 lokal bei Annahme des Triggers um 10:00 und fehlendem bestaetigtem Primary ACK |
+| Feld       | Geplante Bindung                                                                                         |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| Absender   | alerts@alerts.meterwerk.store                                                                            |
+| Primary    | Mahsa, mahsa.serajian02@gmail.com                                                                        |
+| Backup     | Florian, mahsa.serajian@fesch-elektrotechnik.de                                                          |
+| Fenster    | Abgelaufen, keine aktuelle Live-Freigabe: 16.11.2026, 10:00 bis 10:30 Europe/Berlin; 09:00 bis 09:30 UTC |
+| ACK-Frist  | 5 Minuten ab bestaetigter SMTP-Annahme                                                                   |
+| Eskalation | Fruehestens 10:05 lokal bei Annahme des Triggers um 10:00 und fehlendem bestaetigtem Primary ACK         |
 
-Bekannte Einschraenkung: `email_from == backup_recipient`. Der Backup-Pfad ist nicht mailbox-/provider-unabhaengig. Die Erreichbarkeit Florians ueber diese Mailbox muss organisatorisch bestaetigt werden.
+Absender und Backup haben unterschiedliche Adressen. `backup_independent` wird aus `EMAIL_PLAN.email_from !== EMAIL_PLAN.backup_recipient` abgeleitet und ist aktuell `true`. Dies belegt keine organisatorische oder Provider-Unabhaengigkeit. Die Erreichbarkeit Florians ueber diese Mailbox muss organisatorisch bestaetigt werden.
 
 Der Zeitfensterbeginn ist eingeschlossen, das Ende ausgeschlossen. Ausserhalb dieses Fensters bleibt Versand gesperrt. Ein abgelaufenes Fenster wird nicht automatisch verlaengert; ein neues Fenster erfordert eine ausdruecklich genehmigte Aenderung der versionierten Planung und einen neuen freigegebenen Run. Die injizierbare Uhr dient Tests; im Betrieb gilt die echte UTC-Systemzeit.
 

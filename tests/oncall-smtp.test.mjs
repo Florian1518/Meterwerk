@@ -336,6 +336,7 @@ test("trigger, escalation, resolve share binding and message IDs; duplicates pre
   assert.equal(trigger.correlationId, resolve.correlationId);
   assert.notEqual(trigger.provider_message_id, resolve.provider_message_id);
   const evidence = f.reopen().emailEvidence();
+  assert.equal(evidence.backup_independent, true);
   assert.equal(evidence.transportEvents.length, 3);
   for (const e of evidence.transportEvents) {
     assert.equal(e.transport_result, "SMTP_ACCEPTED");

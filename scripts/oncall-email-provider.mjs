@@ -5,9 +5,11 @@ import { z } from "zod";
 import { atomicWrite, readSealed, seal } from "./oncall-run-store.mjs";
 
 export const EMAIL_PLAN = Object.freeze({
-  email_from: "mahsa.serajian@fesch-elektrotechnik.de",
+  email_from: "alerts@alerts.meterwerk.store",
   primary_recipient: "mahsa.serajian02@gmail.com",
   backup_recipient: "mahsa.serajian@fesch-elektrotechnik.de",
+  // Expired historical window; not a current live approval. A future drill
+  // requires a newly approved versioned window and matching RunStore approval.
   window_start: "2026-11-16T09:00:00.000Z",
   window_end: "2026-11-16T09:30:00.000Z",
   timezone: "Europe/Berlin",

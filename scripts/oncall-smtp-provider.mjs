@@ -240,7 +240,8 @@ export function createSmtpEmailProvider({
         email_from: EMAIL_PLAN.email_from,
         primary_recipient: EMAIL_PLAN.primary_recipient,
         backup_recipient: EMAIL_PLAN.backup_recipient,
-        backup_independent: false,
+        backup_independent:
+          EMAIL_PLAN.email_from !== EMAIL_PLAN.backup_recipient,
         provider_message_id: trigger?.provider_message_id ?? null,
         trigger_subject: trigger?.send_attempt_timestamp
           ? renderDrillEmail(

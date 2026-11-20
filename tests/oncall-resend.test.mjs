@@ -32,6 +32,7 @@ for (const patch of [
   { ONCALL_RESEND_API_KEY: "" },
   { ONCALL_RESEND_API_KEY: "invalid" },
   { ONCALL_RESEND_API_KEY: "re_synthetic_test\nheader" },
+  { ONCALL_EMAIL_FROM: "mahsa.serajian@fesch-elektrotechnik.de" },
   { ONCALL_EMAIL_PROVIDER: "smtp" },
   { ONCALL_EMAIL_PROVIDER: "unknown" },
   { ONCALL_RESEND_ENDPOINT: "http://127.0.0.1/emails" },
@@ -167,6 +168,7 @@ test("trigger escalation resolve use same correlation, distinct idempotency keys
     );
     assert.match(e.body.text, /TEST \/ DRILL/);
   }
+  assert.equal(f.reopen().emailEvidence().backup_independent, true);
   for (const e of f.reopen().emailEvidence().transportEvents) {
     assert.equal(e.transport_result, "RESEND_ACCEPTED");
     assert.equal(e.http_status, 200);
@@ -587,6 +589,7 @@ test("clock is injected: start included, end excluded; wrong/unconfirmed window 
   for (const at of [
     "2026-11-16T08:59:59.999Z",
     "2026-11-16T09:30:00.000Z",
+    "2026-11-20T09:00:00.000Z",
     "invalid",
   ]) {
     f.set(at);
