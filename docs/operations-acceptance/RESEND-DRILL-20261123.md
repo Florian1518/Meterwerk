@@ -46,3 +46,25 @@ Der bestehende Preflight bestand mit geschuetzt geladenen Werten und Netzwerk-Gu
 206 On-Call-/Resend-/SMTP-/Resume-/Evidence-Tests bestanden, darunter 19 neue Tests. Abgedeckt sind beide ACK-Pfade, fehlende/vorzeitige Eskalation, falsche Empfaenger-/Run-/Correlation-Bindung, fehlende Identitaetsbestaetigung, synthetisches ACK im Live-Pfad, doppelte Trigger/Eskalation/Resolve, Aktionen nach Finalisierung, widerspruechliche Evidence und Wiederaufnahme vor/nach Eskalation, nach Backup-ACK sowie nach ACK-Audit vor Checkpoint. Reale Providerzugriffe sind durch Mock-Transporte und Offline-Netzwerk-Guard ausgeschlossen.
 
 566 allgemeine Tests, Prisma-Generierung, TypeScript, ESLint, Build, Prettier, Dokumentationspruefungen, Secret Scan (0 Findings) und Syntax-/Whitespace-Pruefung bestanden. Die separate Integrationskette bleibt mangels lokaler Demo-Konfiguration wie zuvor gesperrt. Der geschuetzte Resend-Preflight bestand erneut; `ONCALL_EMAIL_SEND=false` ist bestaetigt. Der initiale versiegelte Run-Checkpoint blieb unveraendert; das Arbeitsblatt erhielt ausschliesslich leere ACK-Pfadfelder. Kein Push, kein Deployment, keine Produktions-/Staging-Aenderung, keine externe API-Anfrage. **NO EMAIL SENT**.
+
+## Operator-Runbook fuer das genehmigte Zeitfenster
+
+Die Befehle sind ausschliesslich fuer den vorbereiteten Run und das Fenster am 23.11.2026, 10:00–10:30 Europe/Berlin (09:00–09:30 UTC) bestimmt. Secrets werden in die aktuelle PowerShell-Prozessumgebung geladen; der Loader gibt keine Werte aus und verlangt `ONCALL_EMAIL_SEND=false`. Approval prueft die Freigaben und sendet nichts. Die Sendeschranke wird nur durch den Operator waehrend des Zeitfensters ausdruecklich auf `true` gesetzt. Der Preflight ist lokal und fuehrt keine Netzwerkanfrage aus. Operatoren erfassen ausschliesslich reale menschliche Beobachtungen; keine ACK-Eingabe simulieren.
+
+```powershell
+. .\scripts\load-oncall-resend-env.ps1
+pnpm drill:oncall:email:resend:preflight
+pnpm drill:oncall:operator:status -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+$env:ONCALL_EMAIL_SEND='true'
+pnpm drill:oncall:operator:approve -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+pnpm drill:oncall:operator:trigger -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+pnpm drill:oncall:operator:ack-primary -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+pnpm drill:oncall:operator:escalate -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+pnpm drill:oncall:operator:ack-backup -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+pnpm drill:oncall:operator:resolve -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+pnpm drill:oncall:operator:finalize -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+pnpm drill:oncall:operator:status -- resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee
+$env:ONCALL_EMAIL_SEND='false'
+```
+
+ACK-, Eskalations- und Resolve-Aufrufe sind bedingte Schritte: Primary-ACK und Backup-ACK nicht beide erfassen; Backup-ACK nur nach erfolgreicher Eskalation ab 10:05 Uhr. Resolve genau einmal nach einem gueltigen ACK-Pfad. API-Annahme wird als `provider_accepted` erfasst; ohne Resend-Delivery-Webhooks bleibt `delivery_confirmed` unbestaetigt. Nach Prozessabbruch Run-Status pruefen und denselben Befehl gemaess State fortsetzen. Ein unklarer Sendeausgang verlangt Operator-Review und keinen automatischen Wiederholungsversuch. Der letzte Befehl setzt den PowerShell-Sendeschalter wieder auf `false`.
