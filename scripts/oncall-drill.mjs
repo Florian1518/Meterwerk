@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createHash } from "node:crypto";
 import { appendAudit, createNotification } from "./wal-watchdog.mjs";
+import { ONCALL_PHASE_TIMEOUT_MS } from "./oncall-timeouts.mjs";
 
 import {
   liveAckFields,
@@ -411,7 +412,7 @@ export class OnCallDrill {
       environment: "synthetic",
       severity: "critical",
       priority: "high",
-      timeoutMs: 3000,
+      timeoutMs: config?.mode === "LIVE_DRILL" ? ONCALL_PHASE_TIMEOUT_MS : 3000,
       ackDeadlineMs: 300000,
       ...config,
     });

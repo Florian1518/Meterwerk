@@ -26,6 +26,10 @@ import {
 } from "../scripts/oncall-drill.mjs";
 import { RunStore } from "../scripts/oncall-run-store.mjs";
 import { networkGuardStats } from "../scripts/oncall-network-guard.mjs";
+import {
+  ONCALL_PHASE_TIMEOUT_MS,
+  RESEND_TRANSPORT_TIMEOUT_MS,
+} from "../scripts/oncall-timeouts.mjs";
 
 for (const patch of [
   { ONCALL_RESEND_API_KEY: undefined },
@@ -329,6 +333,15 @@ test("all persisted records and logs exclude key, authorization and provider err
 test("RunStore resume reconciles accepted trigger, human ACK, resolve, evidence without duplicates", async (t) => {
   const f = fixture(t),
     base = join(f.directory, "runs");
+  let firstRequest = true;
+  const delayedRequest = async (...args) => {
+    if (firstRequest) {
+      firstRequest = false;
+      await new Promise((resolve) => setTimeout(resolve, 3200));
+    }
+    return f.request(...args);
+  };
+  assert.ok(ONCALL_PHASE_TIMEOUT_MS > RESEND_TRANSPORT_TIMEOUT_MS);
   let store = new RunStore(base, "resend-test", { create: true });
   const config = {
     drillId: "resend-test",
@@ -341,7 +354,7 @@ test("RunStore resume reconciles accepted trigger, human ACK, resolve, evidence 
     store,
     env: f.env,
     now: f.now,
-    request: f.request,
+    request: delayedRequest,
   });
   let runner = new OnCallDrill(config, {
     provider,
@@ -356,7 +369,7 @@ test("RunStore resume reconciles accepted trigger, human ACK, resolve, evidence 
       store,
       env: f.env,
       now: f.now,
-      request: f.request,
+      request: delayedRequest,
     });
     runner = await OnCallDrill.resume(config, {
       provider,

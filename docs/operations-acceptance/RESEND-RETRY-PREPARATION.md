@@ -109,3 +109,11 @@ nicht erneut ausgefuehrt; kein Seed bestehender Datenbanken. Status und Resume
 am neuen Store: PREPARED / NOT_EXECUTED, PRECHECK / IDLE / ACTIVE, keine
 Transport- oder Human-Events. Alter Run und Sicherung: jeweils 21 Dateien,
 SHA-256-identisch zum Verzeichnis vor dem Fix.
+
+## Operational Finding: zweiter realer Drill
+
+Beim zweiten realen Resend-Drill wurde der Trigger-Request begonnen. Der aeussere Runner brach ihn nach 3 Sekunden ab, waehrend der Resend-Transport ein eigenes Timeout von bis zu 10 Sekunden hatte. Es lag keine HTTP-Antwort, kein HTTP-Status und keine Provider-Message-ID vor. Der Versandstatus war deshalb `AMBIGUOUS`; der Run wurde korrekt fail-closed als `ABORTED / FAIL` behandelt und nicht erneut gesendet. Der Operator musste den Versandstatus reconciliieren.
+
+Die Timeout-Hierarchie wurde korrigiert: Der Transport verwendet weiterhin 10 Sekunden; das Live-Phasenlimit wird daraus mit 2 Sekunden Abschlussreserve als 12 Sekunden abgeleitet. Damit gilt `runner timeout > transport timeout`. `TIMEOUT_UNKNOWN` wird in der Operator-CLI als sicherer Fehlercode ausgegeben. Ein ambiger Versand bleibt terminal, ohne Retry oder erneuten Trigger. Diese Finding und Korrektur muessen vor dem naechsten Drill beruecksichtigt sein.
+
+Diese Codeaenderung nahm keine Aenderung am realen Run oder dessen Evidence vor. Es gab bei der Korrektur keinen externen Request und keinen Mailversand.

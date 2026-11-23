@@ -9,6 +9,7 @@ import {
   resendFail,
 } from "./oncall-resend-config.mjs";
 import { sendResend } from "./oncall-resend-transport.mjs";
+import { RESEND_TRANSPORT_TIMEOUT_MS } from "./oncall-timeouts.mjs";
 
 /** Existing provider contract, with durable transport receipts in the RunStore.
  * Request injection is for local mocks only, never a CLI/env option.
@@ -181,7 +182,7 @@ export function createResendEmailProvider({
         correlationKey: current.correlation_key,
       },
       signal,
-      timeoutMs: Math.min(10000, Math.max(1, remaining)),
+      timeoutMs: Math.min(RESEND_TRANSPORT_TIMEOUT_MS, Math.max(1, remaining)),
       request,
       beforeRequest: () => {
         gate(action, payloadHash);

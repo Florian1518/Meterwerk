@@ -23,6 +23,45 @@ const rootForRun = (runId) =>
 const FAIL = (code) => {
   throw new Error(code);
 };
+const SAFE_OPERATOR_ERRORS = new Set([
+  "RUN_ID_REJECTED",
+  "LIVE_APPROVAL_REQUIRED",
+  "RUN_BINDING_REJECTED",
+  "RESEND_PROVIDER_REQUIRED",
+  "RESEND_API_KEY_REQUIRED",
+  "RESEND_FROM_REJECTED",
+  "RESEND_PRIMARY_REJECTED",
+  "RESEND_BACKUP_REJECTED",
+  "EXPLICIT_SEND_SWITCH_REQUIRED",
+  "OUTSIDE_DRILL_WINDOW",
+  "RUN_NOT_APPROVABLE",
+  "RUN_TERMINAL",
+  "INVALID_TRANSITION",
+  "DUPLICATE_EMAIL",
+  "ACK_DEADLINE_NOT_REACHED",
+  "TRIGGER_REQUIRED",
+  "CORRELATION_MISMATCH",
+  "HUMAN_ACK_INVALID",
+  "HUMAN_ACK_LATE",
+  "HUMAN_ACK_TEXT_MISMATCH",
+  "HUMAN_IDENTITY_UNCONFIRMED",
+  "COMMAND_UNKNOWN",
+  "USAGE",
+  "RESEND_OPERATOR_REVIEW_REQUIRED",
+  "ESCALATION_NOT_REQUIRED",
+  "EVIDENCE_INCOMPLETE",
+  "STATE_INTEGRITY_FAILED",
+  "STATE_SCHEMA_INVALID",
+  "STATE_CHAIN_INVALID",
+  "STATE_EVIDENCE_INVALID",
+  "STATE_AUDIT_INVALID",
+  "TIMEOUT_UNKNOWN",
+]);
+export function safeOperatorError(error) {
+  return SAFE_OPERATOR_ERRORS.has(error?.message)
+    ? error.message
+    : "OPERATOR_COMMAND_FAILED";
+}
 
 function assertRunId(id) {
   if (id === OLD_PLAN.drill_id) return OLD_PLAN;
@@ -367,41 +406,6 @@ const invoked =
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (invoked)
   main(process.argv.slice(2)).catch((error) => {
-    const safe = new Set([
-      "RUN_ID_REJECTED",
-      "LIVE_APPROVAL_REQUIRED",
-      "RUN_BINDING_REJECTED",
-      "RESEND_PROVIDER_REQUIRED",
-      "RESEND_API_KEY_REQUIRED",
-      "RESEND_FROM_REJECTED",
-      "RESEND_PRIMARY_REJECTED",
-      "RESEND_BACKUP_REJECTED",
-      "EXPLICIT_SEND_SWITCH_REQUIRED",
-      "OUTSIDE_DRILL_WINDOW",
-      "RUN_NOT_APPROVABLE",
-      "RUN_TERMINAL",
-      "INVALID_TRANSITION",
-      "DUPLICATE_EMAIL",
-      "ACK_DEADLINE_NOT_REACHED",
-      "TRIGGER_REQUIRED",
-      "CORRELATION_MISMATCH",
-      "HUMAN_ACK_INVALID",
-      "HUMAN_ACK_LATE",
-      "HUMAN_ACK_TEXT_MISMATCH",
-      "HUMAN_IDENTITY_UNCONFIRMED",
-      "COMMAND_UNKNOWN",
-      "USAGE",
-      "RESEND_OPERATOR_REVIEW_REQUIRED",
-      "ESCALATION_NOT_REQUIRED",
-      "EVIDENCE_INCOMPLETE",
-      "STATE_INTEGRITY_FAILED",
-      "STATE_SCHEMA_INVALID",
-      "STATE_CHAIN_INVALID",
-      "STATE_EVIDENCE_INVALID",
-      "STATE_AUDIT_INVALID",
-    ]);
-    console.error(
-      safe.has(error?.message) ? error.message : "OPERATOR_COMMAND_FAILED",
-    );
+    console.error(safeOperatorError(error));
     process.exitCode = 1;
   });

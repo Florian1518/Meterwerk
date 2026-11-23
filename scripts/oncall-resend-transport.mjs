@@ -1,4 +1,5 @@
 import { RESEND_ENDPOINT } from "./oncall-resend-config.mjs";
+import { RESEND_TRANSPORT_TIMEOUT_MS } from "./oncall-timeouts.mjs";
 
 // No SDK retries; no redirects; no provider response bodies or errors in logs.
 // Only validated UUIDs and numeric HTTP status codes cross into evidence.
@@ -7,7 +8,7 @@ export async function sendResend({
   mail,
   beforeRequest,
   signal,
-  timeoutMs = 10000,
+  timeoutMs = RESEND_TRANSPORT_TIMEOUT_MS,
   request = globalThis.fetch,
 }) {
   let submitted = false,

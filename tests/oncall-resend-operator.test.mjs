@@ -7,6 +7,7 @@ import { RunStore } from "../scripts/oncall-run-store.mjs";
 import {
   readOperatorStatus,
   runOperatorAction,
+  safeOperatorError,
   validateOperatorApproval,
 } from "../scripts/oncall-resend-operator-cli.mjs";
 import { RESEND_PLANNED_DRILL as PLAN } from "../scripts/oncall-resend-planned-drill.mjs";
@@ -19,6 +20,16 @@ const envFor = (send = "true") => ({
   ONCALL_EMAIL_PRIMARY: EMAIL_PLAN.primary_recipient,
   ONCALL_EMAIL_BACKUP: EMAIL_PLAN.backup_recipient,
   ONCALL_EMAIL_SEND: send,
+});
+test("operator CLI exposes only the safe TIMEOUT_UNKNOWN code", () => {
+  assert.equal(
+    safeOperatorError(new Error("TIMEOUT_UNKNOWN")),
+    "TIMEOUT_UNKNOWN",
+  );
+  assert.equal(
+    safeOperatorError(new Error("secret token details")),
+    "OPERATOR_COMMAND_FAILED",
+  );
 });
 function fixture(t, send = "true") {
   const root = plannedFixture(t, envFor(send));
