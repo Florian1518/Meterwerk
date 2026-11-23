@@ -81,6 +81,7 @@
     "drill:oncall:resume": "node --import ./scripts/oncall-network-guard.mjs scripts/oncall-drill-cli.mjs resume",
     "drill:oncall:cleanup": "node scripts/oncall-drill-cli.mjs cleanup",
     "drill:oncall:operator:prepare": "node scripts/oncall-resend-prepare.mjs",
+    "drill:oncall:operator:bind-window": "node scripts/oncall-resend-prepare.mjs --bind-approved-window",
     "drill:oncall:operator:resume": "node scripts/oncall-resend-operator-cli.mjs resume",
     "drill:oncall:operator:status": "node scripts/oncall-resend-operator-cli.mjs status",
     "drill:oncall:operator:approve": "node scripts/oncall-resend-operator-cli.mjs approve",

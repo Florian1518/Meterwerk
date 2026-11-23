@@ -10,7 +10,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { prepareResendRun } from "../scripts/oncall-resend-prepare.mjs";
+import {
+  prepareResendRun,
+  bindApprovedWindow,
+} from "../scripts/oncall-resend-prepare.mjs";
 import { RESEND_PREPARED_DRILL as plan } from "../scripts/oncall-resend-prepared-drill.mjs";
 import { RESEND_PLANNED_DRILL as oldPlan } from "../scripts/oncall-resend-planned-drill.mjs";
 import { RunStore, validateRunState } from "../scripts/oncall-run-store.mjs";
@@ -23,6 +26,7 @@ import {
   validateOperatorApproval,
 } from "../scripts/oncall-resend-operator-cli.mjs";
 import { plannedFixture } from "./helpers/oncall-planned-fixture.mjs";
+import { EMAIL_PLAN } from "../scripts/oncall-email-provider.mjs";
 
 const env = { ONCALL_EMAIL_SEND: "false", ONCALL_EMAIL_PROVIDER: "resend" };
 function fixture(t) {
@@ -205,7 +209,7 @@ test("prepared schema rejects partial approval and contradictory execution evide
         state: forged,
         now: oldPlan.window_start,
       }),
-    /LIVE_APPROVAL_REQUIRED/,
+    /PLANNED_DRILL_BINDING_MISMATCH/,
   );
 });
 
@@ -268,4 +272,115 @@ test("old and new runs stay separate even within one synthetic test directory", 
   } finally {
     store.close();
   }
+});
+
+test("approved window binds only this prepared run and supports gated recovery flow", async (t) => {
+  const root = fixture(t);
+  const approved = bindApprovedWindow({
+    root,
+    env,
+    now: () => "2026-11-23T10:00:00.000Z",
+  });
+  assert.equal(approved.run_id, plan.drill_id);
+  assert.equal(approved.correlation_key, plan.correlation_key);
+  assert.equal(approved.current_phase, "PRECHECK");
+  assert.equal(approved.phase_status, "IDLE");
+  assert.equal(approved.terminal_status, "ACTIVE");
+  assert.equal(approved.evidence_status, "NOT_EXECUTED");
+  assert.equal(approved.live_approval.window_start, plan.window_start);
+  assert.equal(approved.live_approval.window_end, plan.window_end);
+  assert.throws(
+    () => bindApprovedWindow({ root, env }),
+    /PREPARED_RUN_BINDING_REJECTED/,
+  );
+
+  const status = readOperatorStatus(plan.drill_id, { root, env });
+  assert.equal(status.preparation_status, "APPROVED");
+  assert.equal(status.phase, "PRECHECK");
+  assert.equal(status.terminal_status, "ACTIVE");
+  assert.equal(status.final_result, "NOT_EXECUTED");
+  const beforeStartEnv = {
+    ...env,
+    ONCALL_EMAIL_SEND: "true",
+    ONCALL_RESEND_API_KEY: "re_synthetic_approved_window_test_key",
+    ONCALL_EMAIL_FROM: EMAIL_PLAN.email_from,
+    ONCALL_EMAIL_PRIMARY: EMAIL_PLAN.primary_recipient,
+    ONCALL_EMAIL_BACKUP: EMAIL_PLAN.backup_recipient,
+  };
+  let now = "2026-11-23T11:59:59.999Z";
+  const answers = [];
+  let sends = 0;
+  const options = {
+    root,
+    env: beforeStartEnv,
+    now: () => now,
+    io: { question: async () => answers.shift() ?? "", close() {} },
+    request: async () => {
+      sends++;
+      return Response.json({
+        id: `00000000-0000-4000-8000-${String(sends).padStart(12, "0")}`,
+      });
+    },
+  };
+  assert.throws(
+    () => validateOperatorApproval(plan.drill_id, options),
+    /OUTSIDE_DRILL_WINDOW/,
+  );
+  await assert.rejects(
+    runOperatorAction("trigger", plan.drill_id, options),
+    /OUTSIDE_DRILL_WINDOW/,
+  );
+  assert.equal(sends, 0);
+  assert.equal(
+    readOperatorStatus(plan.drill_id, { root, env }).phase,
+    "PRECHECK",
+  );
+
+  const resumed = await runOperatorAction("resume", plan.drill_id, options);
+  assert.equal(resumed.result, "RESUMED");
+  now = plan.window_start;
+  await runOperatorAction("trigger", plan.drill_id, options);
+  now = "2026-11-23T12:06:00.000Z";
+  answers.push(
+    `ACK ${plan.drill_id}`,
+    "ja",
+    plan.correlation_key,
+    "2026-11-23T12:00:10.000Z",
+    now,
+    "synthetic:late-primary",
+  );
+  await assert.rejects(
+    runOperatorAction("ack-primary", plan.drill_id, options),
+    /HUMAN_ACK_LATE/,
+  );
+  const afterLateAck = readOperatorStatus(plan.drill_id, { root, env });
+  assert.equal(afterLateAck.phase, "HUMAN_ACK");
+  assert.equal(afterLateAck.terminal_status, "ACTIVE");
+  assert.equal(afterLateAck.primary_ack, "no");
+  assert.equal(afterLateAck.escalation_provider_accepted, "no");
+  assert.equal(afterLateAck.final_result, "NOT_EXECUTED");
+  assert.equal(
+    (await runOperatorAction("escalate", plan.drill_id, options)).result,
+    "ESCALATION_ACCEPTED",
+  );
+  now = "2026-11-23T12:07:00.000Z";
+  answers.push(
+    `ACK ${plan.drill_id}`,
+    "ja",
+    plan.correlation_key,
+    now,
+    now,
+    "synthetic:backup-ack",
+    plan.drill_id,
+  );
+  assert.equal(
+    (await runOperatorAction("ack-backup", plan.drill_id, options)).result,
+    "BACKUP_ACK_RECORDED",
+  );
+  await runOperatorAction("resolve", plan.drill_id, options);
+  assert.equal(
+    (await runOperatorAction("finalize", plan.drill_id, options)).result,
+    "PASSED",
+  );
+  assert.equal(sends, 3);
 });

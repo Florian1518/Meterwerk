@@ -12,6 +12,7 @@ import {
 import { RESEND_PLANNED_DRILL as OLD_PLAN } from "./oncall-resend-planned-drill.mjs";
 
 import { RESEND_PREPARED_DRILL } from "./oncall-resend-prepared-drill.mjs";
+import { RESEND_PREPARATION_APPROVAL } from "./oncall-resend-prepared-drill.mjs";
 
 const rootForRun = (runId) =>
   resolve(
@@ -29,7 +30,12 @@ function assertRunId(id) {
   FAIL("RUN_ID_REJECTED");
 }
 function checkStateBinding(state) {
-  const PLAN = assertRunId(state.run_id);
+  const registered = assertRunId(state.run_id);
+  const PLAN =
+    state.run_id === RESEND_PREPARED_DRILL.drill_id &&
+    state.live_approval?.send_approved === false
+      ? RESEND_PREPARATION_APPROVAL
+      : registered;
   const a = state.live_approval;
   if (
     state.run_id !== PLAN.drill_id ||
@@ -121,11 +127,12 @@ export function validateOperatorApproval(
 ) {
   const PLAN = assertRunId(runId);
   if (PLAN.send_approved === false) FAIL("LIVE_APPROVAL_REQUIRED");
-  const config = resendConfiguration(env);
-  if (env.ONCALL_EMAIL_SEND !== "true") FAIL("EXPLICIT_SEND_SWITCH_REQUIRED");
   const store = new RunStore(root, runId, { readOnly: true });
   try {
     const state = checkStateBinding(store.load().state);
+    if (!state.live_approval.send_approved) FAIL("LIVE_APPROVAL_REQUIRED");
+    const config = resendConfiguration(env);
+    if (env.ONCALL_EMAIL_SEND !== "true") FAIL("EXPLICIT_SEND_SWITCH_REQUIRED");
     if (
       state.terminal_status !== "ACTIVE" ||
       state.current_phase !== "PRECHECK" ||
@@ -192,20 +199,24 @@ async function collectAck(io, { runId, correlationId, recipient, actor }) {
     acknowledgedAtUtc,
   };
 }
-async function prepareRunner(runId, { root, env, now, request }) {
+async function prepareRunner(runId, { root, env, now, request, command }) {
   const PLAN = assertRunId(runId);
-  if (PLAN.send_approved !== false) {
-    const config = resendConfiguration(env);
-    if (
-      config.from !== PLAN.from ||
-      config.primary !== PLAN.primary ||
-      config.backup !== PLAN.backup
-    )
-      FAIL("RUN_BINDING_REJECTED");
-  }
   const store = new RunStore(root, runId);
   try {
     const state = checkStateBinding(store.load().state);
+    if (!state.live_approval.send_approved && command !== "resume")
+      FAIL("LIVE_APPROVAL_REQUIRED");
+    if (state.live_approval.send_approved && command !== "resume") {
+      if (env.ONCALL_EMAIL_SEND !== "true")
+        FAIL("EXPLICIT_SEND_SWITCH_REQUIRED");
+      const config = resendConfiguration(env);
+      if (
+        config.from !== PLAN.from ||
+        config.primary !== PLAN.primary ||
+        config.backup !== PLAN.backup
+      )
+        FAIL("RUN_BINDING_REJECTED");
+    }
     if (state.terminal_status !== "ACTIVE") FAIL("RUN_TERMINAL");
     const provider = createResendEmailProvider({ store, env, now, request });
     const runner = await OnCallDrill.resume(
@@ -241,7 +252,7 @@ export async function runOperatorAction(
       FAIL("LIVE_APPROVAL_REQUIRED");
     if (env.ONCALL_EMAIL_PROVIDER !== "resend")
       FAIL("RESEND_PROVIDER_REQUIRED");
-    active = await prepareRunner(runId, { root, env, now, request });
+    active = await prepareRunner(runId, { root, env, now, request, command });
     const { runner } = active;
     if (command === "resume")
       return {

@@ -732,6 +732,9 @@ export class OnCallDrill {
           "HUMAN_ACK_INVALID",
           "HUMAN_ACK_LATE",
           "CORRELATION_MISMATCH",
+          "OUTSIDE_DRILL_WINDOW",
+          "EXPLICIT_SEND_SWITCH_REQUIRED",
+          "LIVE_APPROVAL_REQUIRED",
         ].includes(error?.message)
       )
         throw error;
@@ -768,9 +771,11 @@ export class OnCallDrill {
     }
   }
   precheck() {
-    return this.#step("PRECHECK", () => {
-      checkPreconditions(this.#config, this.#provider);
-    });
+    return this.#step(
+      "PRECHECK",
+      () => {},
+      () => checkPreconditions(this.#config, this.#provider),
+    );
   }
   async trigger() {
     return this.#step("TRIGGER", async () => {

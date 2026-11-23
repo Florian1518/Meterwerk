@@ -1,4 +1,4 @@
-# Neuer Resend-Run: vorbereitet, ohne Live-Freigabe
+# Neuer Resend-Run: genehmigtes Fenster, noch nicht ausgeführt
 
 ## Historischer Run und Aufbewahrung
 
@@ -42,28 +42,28 @@ Sicherung enthaelt dieselben Bytes.
 | Adressbindung     | Unveraenderte Sender-/Primary-/Backup-Konfiguration aus `EMAIL_PLAN`, wie im Benutzerauftrag |
 | ACK-Frist         | 300000 ms / 5 Minuten ab Trigger-API-Annahme                                                 |
 | Zustand           | `PREPARED / NOT_EXECUTED`; RunStore: `PRECHECK / IDLE / ACTIVE`                              |
-| Versandfreigabe   | `send_approved=false`, `ONCALL_EMAIL_SEND=false`                                             |
-| Fenster           | `window_confirmed=false`, Start und Ende `null`; kein Live-Zeitfenster                       |
+| Versandfreigabe   | Zeitfenster gebunden; `ONCALL_EMAIL_SEND=false` verhindert weiterhin jede Sendung            |
+| Fenster           | 23.11.2026 13:00–13:30 Europe/Berlin (`12:00–12:30Z`)                                        |
 | Store             | `.local/oncall-drill/<neue Run-ID>/`, ausserhalb des Git-Verlaufs                            |
 
-Der [versionierte Vorbereitungsplan](../../scripts/oncall-resend-prepared-drill.mjs)
-ist vom historischen genehmigten Einzelplan getrennt. Das vorhandene State-Modell
-erlaubt jetzt zusaetzlich eine streng beschraenkte unfreigegebene Vorbereitung:
+Der [versionierte Run-Plan](../../scripts/oncall-resend-prepared-drill.mjs)
+ist vom historischen Run getrennt. Das State-Modell erlaubt eine streng
+beschraenkte unfreigegebene Vorbereitung und eine einmalige, auditierte
+Freigaberevision fuer exakt diesen Run und diese Correlation-ID:
 keine abgeschlossene oder gestartete Phase, kein Dispatch, kein Receipt, kein
 Human ACK, keine Transport-Evidence und keine beobachteten Zeitstempel.
 `real=true` bezeichnet nur den vorgesehenen Live-Modus, keine Ausfuehrung.
 `provider_confirmed=true` bindet den ausgewaehlten Provider, nicht die technische
-Gueltigkeit eines API-Keys oder eine neue Versandfreigabe.
+Gueltigkeit eines API-Keys. Approve und Trigger vor Fensterbeginn werden
+abgewiesen. Der Sendeschalter blieb `false`; es gab keine Live-Ausfuehrung und
+keine API-Anfrage.
 
 Status liest nur. Resume haengt ausschliesslich Resume-Audit und einen neuen
-versiegelten Checkpoint an; PRECHECK, Freigaben und Ergebnis bleiben unveraendert.
-Weder Vorbereitung noch Resume benoetigen einen API-Key. Die explizite Sperre im
-Resend-Gate verhindert auch die Uebernahme eines historischen Zeitfensters.
-Ein erneutes Prepare ueberschreibt keinen vorhandenen Run. Die bestehende
-Unveraenderlichkeit der Freigabebindung bleibt bestehen: kein aktueller Befehl
-kann diese Vorbereitung aktivieren. Eine spaetere Freigabe erfordert einen neuen
-konkreten Auftrag und einen separat geprueften Freigabeablauf; keine manuelle
-Aenderung versiegelter Checkpoints.
+versiegelten Checkpoint an. Weder Vorbereitung noch Resume benoetigen einen
+API-Key. Ein erneutes Prepare ueberschreibt keinen vorhandenen Run. Die
+State-Chain erlaubt ausschliesslich die eine auditierte Zeitfensterrevision;
+weitere Freigabeaenderungen sowie historische Fensteruebernahme werden abgelehnt.
+Versiegelte Checkpoints wurden nicht manuell geaendert.
 
 ```powershell
 $env:ONCALL_EMAIL_SEND='false'
@@ -71,6 +71,12 @@ $env:ONCALL_EMAIL_PROVIDER='resend'
 pnpm drill:oncall:operator:status -- resend-20261123-6e190777-0b5b-4a2e-8d8e-d17d8de83fb6
 pnpm drill:oncall:operator:resume -- resend-20261123-6e190777-0b5b-4a2e-8d8e-d17d8de83fb6
 ```
+
+Die einmalige Fensterbindung erfolgte lokal mit `pnpm
+drill:oncall:operator:bind-window`; sie sendet keine E-Mail. Die Freigabe erlaubt
+eine moegliche spaetere Ausfuehrung nur im gebundenen Zeitfenster und nur mit
+explizitem `ONCALL_EMAIL_SEND=true`. Dieser Schalter blieb fuer diese
+Vorbereitung auf `false`.
 
 Die Vorbereitung wurde einmal mit `pnpm drill:oncall:operator:prepare` erstellt.
 Der neue Store wurde nie aus dem alten Run kopiert. Die alte Evidence und die

@@ -75,9 +75,7 @@ export function assertResendGate({
     state.evidence?.result === "FAIL"
   )
     resendFail("RUN_NOT_SENDABLE");
-  // This separately registered preparation has no approved live window.
-  if (state.run_id === RESEND_PREPARED_DRILL.drill_id)
-    resendFail("LIVE_APPROVAL_REQUIRED");
+  const preparedPlan = state.run_id === RESEND_PREPARED_DRILL.drill_id;
   const approval = state.live_approval;
   if (
     !approval ||
@@ -95,12 +93,22 @@ export function assertResendGate({
     resendFail("APPROVED_RECIPIENT_MISMATCH");
   const planned = state.run_id === RESEND_PLANNED_DRILL.drill_id;
   if (
+    preparedPlan &&
+    (state.correlation_key !== RESEND_PREPARED_DRILL.correlation_key ||
+      approval.reference !== RESEND_PREPARED_DRILL.approval_reference)
+  )
+    resendFail("PLANNED_DRILL_BINDING_MISMATCH");
+  if (
     planned &&
     (state.correlation_key !== RESEND_PLANNED_DRILL.correlation_key ||
       approval.reference !== RESEND_PLANNED_DRILL.approval_reference)
   )
     resendFail("PLANNED_DRILL_BINDING_MISMATCH");
-  const window = planned ? RESEND_PLANNED_DRILL : EMAIL_PLAN;
+  const window = preparedPlan
+    ? RESEND_PREPARED_DRILL
+    : planned
+      ? RESEND_PLANNED_DRILL
+      : EMAIL_PLAN;
   if (
     approval.window_confirmed !== true ||
     approval.window_start !== window.window_start ||
