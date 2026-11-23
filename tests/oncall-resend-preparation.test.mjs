@@ -2,10 +2,26 @@
 import test, { before, after } from "node:test";
 import { plannedFixture } from "./helpers/oncall-planned-fixture.mjs";
 import { resolve } from "node:path";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { RunStore } from "../scripts/oncall-run-store.mjs";
 import { RESEND_PLANNED_DRILL as plan } from "../scripts/oncall-resend-planned-drill.mjs";
 import { assertResendGate } from "../scripts/oncall-resend-config.mjs";
+import { RESEND_THIRD_DRILL } from "../scripts/oncall-resend-prepared-drill.mjs";
+import {
+  bindApprovedWindow,
+  prepareResendRun,
+} from "../scripts/oncall-resend-prepare.mjs";
+import {
+  readOperatorStatus,
+  runOperatorAction,
+  validateOperatorApproval,
+} from "../scripts/oncall-resend-operator-cli.mjs";
+import {
+  ONCALL_PHASE_TIMEOUT_MS,
+  RESEND_TRANSPORT_TIMEOUT_MS,
+} from "../scripts/oncall-timeouts.mjs";
 
 const root = resolve("docs/operations-acceptance/prepared-runs");
 let syntheticRoot;
@@ -111,4 +127,89 @@ test("future window cannot be reused for other runs or correlations", () => {
     },
   ])
     assert.throws(() => gate({ ...load(), ...patch }, plan.window_start));
+});
+
+test("third run preparation binds fresh IDs and only its approved window", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "third-resend-preparation-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const run = RESEND_THIRD_DRILL;
+  const sendOffEnv = {
+    ONCALL_EMAIL_PROVIDER: "resend",
+    ONCALL_EMAIL_SEND: "false",
+  };
+  const liveEnv = {
+    ...sendOffEnv,
+    ONCALL_EMAIL_SEND: "true",
+    ONCALL_RESEND_API_KEY: "re_synthetic_third_run_test_key",
+    ONCALL_EMAIL_FROM: run.from,
+    ONCALL_EMAIL_PRIMARY: run.primary,
+    ONCALL_EMAIL_BACKUP: run.backup,
+  };
+  const initial = prepareResendRun({
+    runId: run.drill_id,
+    root,
+    env: sendOffEnv,
+  });
+  assert.equal(initial.run_id, run.drill_id);
+  assert.equal(initial.correlation_key, run.correlation_key);
+  assert.equal(initial.current_phase, "PRECHECK");
+  assert.equal(initial.phase_status, "IDLE");
+  assert.equal(initial.terminal_status, "ACTIVE");
+  assert.equal(initial.evidence_status, "NOT_EXECUTED");
+  assert.equal(initial.settings.timeout_ms, ONCALL_PHASE_TIMEOUT_MS);
+  assert.equal(ONCALL_PHASE_TIMEOUT_MS, 12000);
+  assert.equal(RESEND_TRANSPORT_TIMEOUT_MS, 10000);
+
+  const bound = bindApprovedWindow({
+    runId: run.drill_id,
+    root,
+    env: sendOffEnv,
+    now: () => "2026-11-23T12:55:39.000Z",
+  });
+  assert.equal(bound.live_approval.window_start, run.window_start);
+  assert.equal(bound.live_approval.window_end, run.window_end);
+  assert.equal(bound.settings.ack_deadline_ms, 300000);
+  assert.equal(bound.current_phase, "PRECHECK");
+  assert.equal(bound.phase_status, "IDLE");
+  assert.equal(bound.terminal_status, "ACTIVE");
+  assert.equal(bound.evidence_status, "NOT_EXECUTED");
+
+  assert.throws(
+    () =>
+      validateOperatorApproval(run.drill_id, {
+        root,
+        env: liveEnv,
+        now: () => "2026-11-23T13:14:59.999Z",
+      }),
+    /OUTSIDE_DRILL_WINDOW/,
+  );
+  const io = { question: async () => "", close() {} };
+  await assert.rejects(
+    runOperatorAction("trigger", run.drill_id, {
+      root,
+      env: liveEnv,
+      now: () => "2026-11-23T13:14:59.999Z",
+      io,
+      request: () => assert.fail("pre-window trigger must not request"),
+    }),
+    /OUTSIDE_DRILL_WINDOW/,
+  );
+  const status = readOperatorStatus(run.drill_id, {
+    root,
+    env: sendOffEnv,
+  });
+  assert.equal(status.phase, "PRECHECK");
+  assert.equal(status.phase_status, "IDLE");
+  assert.equal(status.terminal_status, "ACTIVE");
+  assert.equal(status.final_result, "NOT_EXECUTED");
+  const resumed = await runOperatorAction("resume", run.drill_id, {
+    root,
+    env: sendOffEnv,
+    io,
+  });
+  assert.equal(resumed.result, "RESUMED");
+  assert.equal(resumed.phase, "PRECHECK");
+  assert.equal(resumed.phase_status, "IDLE");
+  assert.equal(resumed.terminal_status, "ACTIVE");
+  assert.equal(resumed.final_result, "NOT_EXECUTED");
 });

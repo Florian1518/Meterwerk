@@ -5,35 +5,46 @@ import { OnCallDrill } from "./oncall-drill.mjs";
 import { createResendEmailProvider } from "./oncall-resend-provider.mjs";
 import { resendBinding } from "./oncall-resend-config.mjs";
 import {
-  RESEND_PREPARATION_APPROVAL as plan,
-  RESEND_PREPARED_DRILL as approvedPlan,
+  RESEND_PREPARED_DRILL,
+  RESEND_PREPARATION_APPROVAL,
+  RESEND_PREPARED_DRILLS,
+  RESEND_THIRD_DRILL,
+  RESEND_THIRD_PREPARATION_APPROVAL,
 } from "./oncall-resend-prepared-drill.mjs";
 import { appendAudit } from "./wal-watchdog.mjs";
 
+const preparationByRun = new Map([
+  [RESEND_PREPARED_DRILL.drill_id, RESEND_PREPARATION_APPROVAL],
+  [RESEND_THIRD_DRILL.drill_id, RESEND_THIRD_PREPARATION_APPROVAL],
+]);
+
 // No credentials, no send capability, no approval or window synthesis.
 export function prepareResendRun({
+  runId = RESEND_PREPARED_DRILL.drill_id,
   root = resolve(".local/oncall-drill"),
   env = process.env,
 } = {}) {
   if (env.ONCALL_EMAIL_SEND !== "false")
     throw new Error("PREPARATION_REQUIRES_SEND_FALSE");
-  const store = new RunStore(root, plan.drill_id, { create: true });
+  const preparationPlan = preparationByRun.get(runId);
+  if (!preparationPlan) throw new Error("RUN_ID_REJECTED");
+  const store = new RunStore(root, runId, { create: true });
   try {
     new OnCallDrill(
       {
-        drillId: plan.drill_id,
-        correlationKey: plan.correlation_key,
+        drillId: preparationPlan.drill_id,
+        correlationKey: preparationPlan.correlation_key,
         mode: "LIVE_DRILL",
         environment: "drill",
-        ackDeadlineMs: plan.ack_deadline_ms,
+        ackDeadlineMs: preparationPlan.ack_deadline_ms,
         liveApproval: {
           send_approved: false,
-          reference: plan.approval_reference,
+          reference: preparationPlan.approval_reference,
           provider_confirmed: true,
-          provider_binding: resendBinding(plan),
-          from: plan.from,
-          primary: plan.primary,
-          backup: plan.backup,
+          provider_binding: resendBinding(preparationPlan),
+          from: preparationPlan.from,
+          primary: preparationPlan.primary,
+          backup: preparationPlan.backup,
           window_confirmed: false,
           window_start: null,
           window_end: null,
@@ -58,14 +69,18 @@ export function prepareResendRun({
 }
 
 export function bindApprovedWindow({
+  runId = RESEND_PREPARED_DRILL.drill_id,
   root = resolve(".local/oncall-drill"),
   env = process.env,
   now = () => new Date().toISOString(),
 } = {}) {
   if (env.ONCALL_EMAIL_SEND !== "false")
     throw new Error("PREPARATION_REQUIRES_SEND_FALSE");
-  const approved = approvedPlan;
-  const store = new RunStore(root, approved.drill_id);
+  const approved = RESEND_PREPARED_DRILLS.find(
+    (candidate) => candidate.drill_id === runId,
+  );
+  if (!approved) throw new Error("RUN_ID_REJECTED");
+  const store = new RunStore(root, runId);
   try {
     const current = store.load().state;
     const p = current.live_approval;
@@ -82,7 +97,7 @@ export function bindApprovedWindow({
       p.window_confirmed !== false ||
       p.window_start !== null ||
       p.window_end !== null ||
-      p.reference !== plan.approval_reference ||
+      p.reference !== approved.preparation_reference ||
       p.from !== approved.from ||
       p.primary !== approved.primary ||
       p.backup !== approved.backup ||
@@ -124,7 +139,7 @@ if (
 ) {
   try {
     if (process.argv.includes("--bind-approved-window")) {
-      const state = bindApprovedWindow();
+      const state = bindApprovedWindow({ runId: RESEND_THIRD_DRILL.drill_id });
       console.log(
         JSON.stringify(
           {
@@ -144,7 +159,7 @@ if (
       );
       console.log("NO EXTERNAL REQUEST\nNO EMAIL SENT");
     } else {
-      const state = prepareResendRun();
+      const state = prepareResendRun({ runId: RESEND_THIRD_DRILL.drill_id });
       console.log(
         JSON.stringify(
           {

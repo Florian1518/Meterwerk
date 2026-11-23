@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { EMAIL_PLAN } from "./oncall-email-provider.mjs";
 import { RESEND_PLANNED_DRILL } from "./oncall-resend-planned-drill.mjs";
 
-import { RESEND_PREPARED_DRILL } from "./oncall-resend-prepared-drill.mjs";
+import { RESEND_PREPARED_DRILLS } from "./oncall-resend-prepared-drill.mjs";
 
 export const RESEND_ENDPOINT = "https://api.resend.com/emails";
 export const resendFail = (code) => {
@@ -75,7 +75,9 @@ export function assertResendGate({
     state.evidence?.result === "FAIL"
   )
     resendFail("RUN_NOT_SENDABLE");
-  const preparedPlan = state.run_id === RESEND_PREPARED_DRILL.drill_id;
+  const preparedPlan = RESEND_PREPARED_DRILLS.find(
+    (plan) => plan.drill_id === state.run_id,
+  );
   const approval = state.live_approval;
   if (
     !approval ||
@@ -94,8 +96,8 @@ export function assertResendGate({
   const planned = state.run_id === RESEND_PLANNED_DRILL.drill_id;
   if (
     preparedPlan &&
-    (state.correlation_key !== RESEND_PREPARED_DRILL.correlation_key ||
-      approval.reference !== RESEND_PREPARED_DRILL.approval_reference)
+    (state.correlation_key !== preparedPlan.correlation_key ||
+      approval.reference !== preparedPlan.approval_reference)
   )
     resendFail("PLANNED_DRILL_BINDING_MISMATCH");
   if (
@@ -105,7 +107,7 @@ export function assertResendGate({
   )
     resendFail("PLANNED_DRILL_BINDING_MISMATCH");
   const window = preparedPlan
-    ? RESEND_PREPARED_DRILL
+    ? preparedPlan
     : planned
       ? RESEND_PLANNED_DRILL
       : EMAIL_PLAN;

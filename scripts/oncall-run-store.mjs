@@ -23,7 +23,7 @@ import {
   validateDrillEvidence,
   emailAcceptance,
 } from "./oncall-drill.mjs";
-import { RESEND_PREPARED_DRILL } from "./oncall-resend-prepared-drill.mjs";
+import { RESEND_PREPARED_DRILLS } from "./oncall-resend-prepared-drill.mjs";
 import { resendBinding } from "./oncall-resend-config.mjs";
 
 const fail = (code) => {
@@ -188,29 +188,32 @@ export function validateRunState(input) {
       a.window_start === null &&
       a.window_end === null;
     if (!approved && !prepared) fail("STATE_SCHEMA_INVALID");
+    const preparedPlan = RESEND_PREPARED_DRILLS.find(
+      (plan) => plan.drill_id === s.run_id,
+    );
     if (
-      s.run_id === RESEND_PREPARED_DRILL.drill_id &&
-      (s.correlation_key !== RESEND_PREPARED_DRILL.correlation_key ||
-        s.provider !== RESEND_PREPARED_DRILL.provider ||
-        s.settings.ack_deadline_ms !== RESEND_PREPARED_DRILL.ack_deadline_ms ||
+      preparedPlan &&
+      (s.correlation_key !== preparedPlan.correlation_key ||
+        s.provider !== preparedPlan.provider ||
+        s.settings.ack_deadline_ms !== preparedPlan.ack_deadline_ms ||
         a.provider_binding !==
           resendBinding({
-            from: RESEND_PREPARED_DRILL.from,
-            primary: RESEND_PREPARED_DRILL.primary,
-            backup: RESEND_PREPARED_DRILL.backup,
+            from: preparedPlan.from,
+            primary: preparedPlan.primary,
+            backup: preparedPlan.backup,
           }) ||
         (approved &&
-          (a.reference !== RESEND_PREPARED_DRILL.approval_reference ||
-            a.window_start !== RESEND_PREPARED_DRILL.window_start ||
-            a.window_end !== RESEND_PREPARED_DRILL.window_end ||
-            a.from !== RESEND_PREPARED_DRILL.from ||
-            a.primary !== RESEND_PREPARED_DRILL.primary ||
-            a.backup !== RESEND_PREPARED_DRILL.backup)) ||
+          (a.reference !== preparedPlan.approval_reference ||
+            a.window_start !== preparedPlan.window_start ||
+            a.window_end !== preparedPlan.window_end ||
+            a.from !== preparedPlan.from ||
+            a.primary !== preparedPlan.primary ||
+            a.backup !== preparedPlan.backup)) ||
         (prepared &&
-          (a.reference !== "preparation-only-after-61e0bb2" ||
-            a.from !== RESEND_PREPARED_DRILL.from ||
-            a.primary !== RESEND_PREPARED_DRILL.primary ||
-            a.backup !== RESEND_PREPARED_DRILL.backup)))
+          (a.reference !== preparedPlan.preparation_reference ||
+            a.from !== preparedPlan.from ||
+            a.primary !== preparedPlan.primary ||
+            a.backup !== preparedPlan.backup)))
     )
       fail("STATE_BINDING_CHANGED");
     // An unapproved preparation can only be inspected/resumed, never executed.
@@ -514,17 +517,18 @@ export class RunStore {
         if (canonical(s[k]) !== canonical(initial[k]))
           fail("STATE_BINDING_CHANGED");
       if (canonical(s.live_approval) !== canonical(initial.live_approval)) {
+        const preparedPlan = RESEND_PREPARED_DRILLS.find(
+          (plan) => plan.drill_id === initial.run_id,
+        );
         const isOneTimeWindowApproval =
           i > 0 &&
           previous?.data.live_approval?.send_approved === false &&
-          initial.run_id === RESEND_PREPARED_DRILL.drill_id &&
+          preparedPlan &&
           initial.live_approval?.send_approved === false &&
           s.live_approval?.send_approved === true &&
-          s.live_approval?.reference ===
-            RESEND_PREPARED_DRILL.approval_reference &&
-          s.live_approval?.window_start ===
-            RESEND_PREPARED_DRILL.window_start &&
-          s.live_approval?.window_end === RESEND_PREPARED_DRILL.window_end &&
+          s.live_approval?.reference === preparedPlan.approval_reference &&
+          s.live_approval?.window_start === preparedPlan.window_start &&
+          s.live_approval?.window_end === preparedPlan.window_end &&
           s.live_approval?.from === initial.live_approval.from &&
           s.live_approval?.primary === initial.live_approval.primary &&
           s.live_approval?.backup === initial.live_approval.backup &&
@@ -579,8 +583,11 @@ export class RunStore {
       digest(bytes.subarray(0, state.audit_bytes)) !== state.audit_sha256
     )
       fail("STATE_AUDIT_INVALID");
+    const preparedPlan = RESEND_PREPARED_DRILLS.find(
+      (plan) => plan.drill_id === initial.run_id,
+    );
     if (
-      initial.run_id === RESEND_PREPARED_DRILL.drill_id &&
+      preparedPlan &&
       initial.live_approval?.send_approved === false &&
       state.live_approval?.send_approved === true
     ) {
@@ -601,10 +608,9 @@ export class RunStore {
         approvalEvents[0].runId !== state.run_id ||
         approvalEvents[0].correlationId !== state.correlation_key ||
         approvalEvents[0].approvalReference !==
-          RESEND_PREPARED_DRILL.approval_reference ||
-        approvalEvents[0].windowStartUtc !==
-          RESEND_PREPARED_DRILL.window_start ||
-        approvalEvents[0].windowEndUtc !== RESEND_PREPARED_DRILL.window_end
+          preparedPlan.approval_reference ||
+        approvalEvents[0].windowStartUtc !== preparedPlan.window_start ||
+        approvalEvents[0].windowEndUtc !== preparedPlan.window_end
       )
         fail("STATE_AUDIT_INVALID");
     }

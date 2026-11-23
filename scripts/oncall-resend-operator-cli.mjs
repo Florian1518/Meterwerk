@@ -11,12 +11,17 @@ import {
 } from "./oncall-resend-config.mjs";
 import { RESEND_PLANNED_DRILL as OLD_PLAN } from "./oncall-resend-planned-drill.mjs";
 
-import { RESEND_PREPARED_DRILL } from "./oncall-resend-prepared-drill.mjs";
-import { RESEND_PREPARATION_APPROVAL } from "./oncall-resend-prepared-drill.mjs";
+import {
+  RESEND_PREPARED_DRILL,
+  RESEND_PREPARATION_APPROVAL,
+  RESEND_PREPARED_DRILLS,
+  RESEND_THIRD_DRILL,
+  RESEND_THIRD_PREPARATION_APPROVAL,
+} from "./oncall-resend-prepared-drill.mjs";
 
 const rootForRun = (runId) =>
   resolve(
-    runId === RESEND_PREPARED_DRILL.drill_id
+    RESEND_PREPARED_DRILLS.some((plan) => plan.drill_id === runId)
       ? ".local/oncall-drill"
       : "docs/operations-acceptance/prepared-runs",
   );
@@ -65,15 +70,19 @@ export function safeOperatorError(error) {
 
 function assertRunId(id) {
   if (id === OLD_PLAN.drill_id) return OLD_PLAN;
-  if (id === RESEND_PREPARED_DRILL.drill_id) return RESEND_PREPARED_DRILL;
+  const prepared = RESEND_PREPARED_DRILLS.find((plan) => plan.drill_id === id);
+  if (prepared) return prepared;
   FAIL("RUN_ID_REJECTED");
 }
 function checkStateBinding(state) {
   const registered = assertRunId(state.run_id);
+  const preparationPlans = new Map([
+    [RESEND_PREPARED_DRILL.drill_id, RESEND_PREPARATION_APPROVAL],
+    [RESEND_THIRD_DRILL.drill_id, RESEND_THIRD_PREPARATION_APPROVAL],
+  ]);
   const PLAN =
-    state.run_id === RESEND_PREPARED_DRILL.drill_id &&
     state.live_approval?.send_approved === false
-      ? RESEND_PREPARATION_APPROVAL
+      ? (preparationPlans.get(state.run_id) ?? registered)
       : registered;
   const a = state.live_approval;
   if (

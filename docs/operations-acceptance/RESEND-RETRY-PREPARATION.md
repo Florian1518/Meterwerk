@@ -117,3 +117,26 @@ Beim zweiten realen Resend-Drill wurde der Trigger-Request begonnen. Der aeusser
 Die Timeout-Hierarchie wurde korrigiert: Der Transport verwendet weiterhin 10 Sekunden; das Live-Phasenlimit wird daraus mit 2 Sekunden Abschlussreserve als 12 Sekunden abgeleitet. Damit gilt `runner timeout > transport timeout`. `TIMEOUT_UNKNOWN` wird in der Operator-CLI als sicherer Fehlercode ausgegeben. Ein ambiger Versand bleibt terminal, ohne Retry oder erneuten Trigger. Diese Finding und Korrektur muessen vor dem naechsten Drill beruecksichtigt sein.
 
 Diese Codeaenderung nahm keine Aenderung am realen Run oder dessen Evidence vor. Es gab bei der Korrektur keinen externen Request und keinen Mailversand.
+
+## Dritte Vorbereitung fuer das genehmigte Fenster
+
+Der dritte Run verwendet neue IDs und einen eigenen Store unter `.local/oncall-drill/`:
+
+| Merkmal                  | Wert                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| Run-/Drill-ID            | `resend-20261123-bfc8412a-73a2-4447-bd8d-f0a06efb1f7c`                                           |
+| Correlation-ID           | `drill:6adc15db-3b43-4c0e-a755-d97e92476216`                                                     |
+| Provider / Adressbindung | `resend`; Sender, Primary und Backup wie genehmigt im Run-Plan gebunden                          |
+| ACK-Frist                | 300000 ms / 5 Minuten                                                                            |
+| Timeout                  | Runner 12000 ms; Resend-Transport 10000 ms                                                       |
+| Fenster                  | 23.11.2026 14:15-14:45 Europe/Berlin (`2026-11-23T13:15:00.000Z` bis `2026-11-23T13:45:00.000Z`) |
+| Zustand                  | `PRECHECK / IDLE / ACTIVE / NOT_EXECUTED`                                                        |
+
+Run 1 und Run 2 behalten ihre eigenen Run-/Correlation-Bindungen und Stores.
+Run 3 wurde weder aus einem vorhandenen Store kopiert noch mit bestehender
+Evidence vermischt. Die auditierte Fensterfreigabe gilt nur fuer die dritte
+Run-ID und deren Correlation-ID. `ONCALL_EMAIL_SEND=false` bleibt gesetzt;
+die Vorbereitung, Status-/Resume-Pruefung und Gate-Validierung erzeugen keinen
+HTTP-Request und senden keine Nachricht. Erfolgreicher Transport, Transport-
+Timeout, Late-ACK/Eskalation/Backup-ACK/Resolve/Finalize sowie Duplicate- und
+Tamper-Schutz werden ausschliesslich durch isolierte Mock-Regressionen validiert.
