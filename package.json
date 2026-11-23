@@ -80,6 +80,8 @@
     "drill:oncall:status": "node scripts/oncall-drill-cli.mjs status",
     "drill:oncall:resume": "node --import ./scripts/oncall-network-guard.mjs scripts/oncall-drill-cli.mjs resume",
     "drill:oncall:cleanup": "node scripts/oncall-drill-cli.mjs cleanup",
+    "drill:oncall:operator:prepare": "node scripts/oncall-resend-prepare.mjs",
+    "drill:oncall:operator:resume": "node scripts/oncall-resend-operator-cli.mjs resume",
     "drill:oncall:operator:status": "node scripts/oncall-resend-operator-cli.mjs status",
     "drill:oncall:operator:approve": "node scripts/oncall-resend-operator-cli.mjs approve",
     "drill:oncall:operator:trigger": "node scripts/oncall-resend-operator-cli.mjs trigger",
@@ -94,7 +96,7 @@
     "drill:oncall:email:verify": "node scripts/oncall-email-verify-cli.mjs",
     "drill:oncall:email:diagnose": "node scripts/oncall-email-diagnose-cli.mjs",
     "drill:oncall:email:resend:preflight": "node scripts/oncall-resend-preflight.mjs",
-    "drill:resend:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-resend.test.mjs tests/oncall-resend-preparation.test.mjs tests/oncall-backup-ack.test.mjs tests/oncall-resend-operator.test.mjs"
+    "drill:resend:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-resend.test.mjs tests/oncall-resend-preparation.test.mjs tests/oncall-backup-ack.test.mjs tests/oncall-resend-operator.test.mjs tests/oncall-resend-unapproved.test.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

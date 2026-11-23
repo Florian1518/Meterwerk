@@ -692,6 +692,12 @@ export class OnCallDrill {
     }
   }
   async #step(phase, action, validateInput) {
+    // A preparation is not a failed drill: reject execution before audit/state writes.
+    if (
+      this.#e.mode === "LIVE_DRILL" &&
+      this.#config.liveApproval?.send_approved === false
+    )
+      fail("LIVE_APPROVAL_REQUIRED");
     // Concurrent calls are rejected without corrupting an in-flight audit.
     if (this.#busy || this.#failed || this.#index === PHASES.length)
       fail("INVALID_TRANSITION");

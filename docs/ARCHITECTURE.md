@@ -589,3 +589,19 @@ Fristablauf bleibt die Eskalation moeglich. Fehler der Persistierung oder
 widerspruechliche Evidence werden weiterhin fail closed behandelt. Keine globale
 Ausnahme anhand eines Fehlercodes nach Zustandsaenderungen. Siehe
 [operational finding und Ablauf](operations-acceptance/resend-human-drill-channel.md).
+
+### Unfreigegebene Resend-Vorbereitung
+
+Ein LIVE_DRILL darf als PRECHECK / IDLE / ACTIVE / NOT_EXECUTED vorbereitet
+werden, wenn Versand- und Fensterfreigabe beide false und beide Fenstergrenzen
+null sind. Diese zusaetzliche streng gepruefte Variante erlaubt keine Events,
+Transport-Evidence oder ausgefuehrten Phasen. Bestehende genehmigte Runs behalten
+ihren Vertrag. Status und Resume benoetigen fuer die neue Vorbereitung keine
+Credentials; Phasenausfuehrung und das Resend-Gate bleiben gesperrt. Freigaben
+bleiben innerhalb einer Checkpoint-Kette unveraenderlich. Es gibt keinen neuen
+Aktivierungsbefehl und keinen impliziten Rueckgriff auf alte Zeitfenster.
+
+Die Operator-Auswahl bindet genau den historischen und den neuen Plan, mit
+getrennten Standard-Store-Pfaden. Rohbelege werden nicht neu versioniert;
+Aufbewahrung und bereinigte Ableitungen folgen der bestehenden Evidence-Policy.
+Details: [Retry-Vorbereitung](operations-acceptance/RESEND-RETRY-PREPARATION.md).

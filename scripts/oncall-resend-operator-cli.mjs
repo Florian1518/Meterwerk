@@ -9,17 +9,27 @@ import {
   resendConfiguration,
   assertResendGate,
 } from "./oncall-resend-config.mjs";
-import { RESEND_PLANNED_DRILL as PLAN } from "./oncall-resend-planned-drill.mjs";
+import { RESEND_PLANNED_DRILL as OLD_PLAN } from "./oncall-resend-planned-drill.mjs";
 
-const ROOT = resolve("docs/operations-acceptance/prepared-runs");
+import { RESEND_PREPARED_DRILL } from "./oncall-resend-prepared-drill.mjs";
+
+const rootForRun = (runId) =>
+  resolve(
+    runId === RESEND_PREPARED_DRILL.drill_id
+      ? ".local/oncall-drill"
+      : "docs/operations-acceptance/prepared-runs",
+  );
 const FAIL = (code) => {
   throw new Error(code);
 };
 
 function assertRunId(id) {
-  if (id !== PLAN.drill_id) FAIL("RUN_ID_REJECTED");
+  if (id === OLD_PLAN.drill_id) return OLD_PLAN;
+  if (id === RESEND_PREPARED_DRILL.drill_id) return RESEND_PREPARED_DRILL;
+  FAIL("RUN_ID_REJECTED");
 }
 function checkStateBinding(state) {
+  const PLAN = assertRunId(state.run_id);
   const a = state.live_approval;
   if (
     state.run_id !== PLAN.drill_id ||
@@ -34,9 +44,9 @@ function checkStateBinding(state) {
     a.primary !== PLAN.primary ||
     a.backup !== PLAN.backup ||
     a.reference !== PLAN.approval_reference ||
-    !a.send_approved ||
+    a.send_approved !== (PLAN.send_approved ?? true) ||
     !a.provider_confirmed ||
-    !a.window_confirmed ||
+    a.window_confirmed !== (PLAN.window_confirmed ?? true) ||
     a.window_start !== PLAN.window_start ||
     a.window_end !== PLAN.window_end
   )
@@ -64,6 +74,11 @@ function summarizeStatus(state, env = process.env) {
     phase: state.current_phase,
     phase_status: state.phase_status,
     terminal_status: state.terminal_status,
+    preparation_status: state.live_approval.send_approved
+      ? "APPROVED"
+      : "PREPARED",
+    send_approved: state.live_approval.send_approved,
+    window_confirmed: state.live_approval.window_confirmed,
     window_start_utc: state.live_approval.window_start,
     window_end_utc: state.live_approval.window_end,
     oncall_email_send: env.ONCALL_EMAIL_SEND ?? "unset",
@@ -86,7 +101,7 @@ function summarizeStatus(state, env = process.env) {
 }
 export function readOperatorStatus(
   runId,
-  { root = ROOT, env = process.env } = {},
+  { root = rootForRun(runId), env = process.env } = {},
 ) {
   assertRunId(runId);
   const store = new RunStore(root, runId, { readOnly: true });
@@ -98,9 +113,14 @@ export function readOperatorStatus(
 }
 export function validateOperatorApproval(
   runId,
-  { root = ROOT, env = process.env, now = () => new Date().toISOString() } = {},
+  {
+    root = rootForRun(runId),
+    env = process.env,
+    now = () => new Date().toISOString(),
+  } = {},
 ) {
-  assertRunId(runId);
+  const PLAN = assertRunId(runId);
+  if (PLAN.send_approved === false) FAIL("LIVE_APPROVAL_REQUIRED");
   const config = resendConfiguration(env);
   if (env.ONCALL_EMAIL_SEND !== "true") FAIL("EXPLICIT_SEND_SWITCH_REQUIRED");
   const store = new RunStore(root, runId, { readOnly: true });
@@ -173,14 +193,16 @@ async function collectAck(io, { runId, correlationId, recipient, actor }) {
   };
 }
 async function prepareRunner(runId, { root, env, now, request }) {
-  assertRunId(runId);
-  const config = resendConfiguration(env);
-  if (
-    config.from !== PLAN.from ||
-    config.primary !== PLAN.primary ||
-    config.backup !== PLAN.backup
-  )
-    FAIL("RUN_BINDING_REJECTED");
+  const PLAN = assertRunId(runId);
+  if (PLAN.send_approved !== false) {
+    const config = resendConfiguration(env);
+    if (
+      config.from !== PLAN.from ||
+      config.primary !== PLAN.primary ||
+      config.backup !== PLAN.backup
+    )
+      FAIL("RUN_BINDING_REJECTED");
+  }
   const store = new RunStore(root, runId);
   try {
     const state = checkStateBinding(store.load().state);
@@ -205,7 +227,7 @@ export async function runOperatorAction(
   command,
   runId,
   {
-    root = ROOT,
+    root = rootForRun(runId),
     env = process.env,
     now = () => new Date().toISOString(),
     io = createInterface({ input: stdin, output: stdout }),
@@ -214,11 +236,18 @@ export async function runOperatorAction(
 ) {
   let active;
   try {
-    assertRunId(runId);
+    const PLAN = assertRunId(runId);
+    if (PLAN.send_approved === false && command !== "resume")
+      FAIL("LIVE_APPROVAL_REQUIRED");
     if (env.ONCALL_EMAIL_PROVIDER !== "resend")
       FAIL("RESEND_PROVIDER_REQUIRED");
     active = await prepareRunner(runId, { root, env, now, request });
     const { runner } = active;
+    if (command === "resume")
+      return {
+        result: "RESUMED",
+        ...summarizeStatus(active.store.load().state, env),
+      };
     if (command === "trigger") {
       const priorTrigger = runner.evidence.email?.transportEvents.find(
         (event) => event.classification === "trigger",
@@ -329,6 +358,7 @@ if (invoked)
   main(process.argv.slice(2)).catch((error) => {
     const safe = new Set([
       "RUN_ID_REJECTED",
+      "LIVE_APPROVAL_REQUIRED",
       "RUN_BINDING_REJECTED",
       "RESEND_PROVIDER_REQUIRED",
       "RESEND_API_KEY_REQUIRED",

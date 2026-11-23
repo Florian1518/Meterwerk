@@ -267,3 +267,9 @@ und kein finales FAIL. Nach Fristablauf kann der Operator bei erfuellten Gates
 eskalieren. Der reale fehlgeschlagene Run vom 23.11.2026 bleibt unveraendert
 `ABORTED / FAIL`. Details und Grenzen stehen im
 [operational finding](docs/operations-acceptance/resend-human-drill-channel.md).
+
+Der [neue Resend-Run ohne Live-Freigabe](docs/operations-acceptance/RESEND-RETRY-PREPARATION.md)
+liegt getrennt unter `.local/oncall-drill/`. Status und Resume sind moeglich;
+Ausfuehrung und Versand bleiben gesperrt. Die 21 alten realen Evidence-Dateien
+bleiben unveraendert und werden gemaess Evidence-Policy nicht neu committed;
+ein bereinigtes Hash-Verzeichnis und der operative Befund sind versioniert.

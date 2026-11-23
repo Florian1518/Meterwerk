@@ -110,16 +110,16 @@ const stateSchema = z
     mode: z.enum(["DRY_RUN", "LIVE_DRILL"]),
     live_approval: z
       .object({
-        send_approved: z.literal(true),
+        send_approved: z.boolean(),
         reference: identifier,
         provider_confirmed: z.literal(true),
         provider_binding: hash,
         from: z.email(),
         primary: z.email(),
         backup: z.email(),
-        window_confirmed: z.literal(true),
-        window_start: utc,
-        window_end: utc,
+        window_confirmed: z.boolean(),
+        window_start: utc.nullable(),
+        window_end: utc.nullable(),
       })
       .strict()
       .optional(),
@@ -173,6 +173,41 @@ export function validateRunState(input) {
     (!live && s.live_approval)
   )
     fail("STATE_SCHEMA_INVALID");
+  if (live) {
+    const a = s.live_approval;
+    const approved =
+      a.send_approved &&
+      a.window_confirmed &&
+      a.window_start !== null &&
+      a.window_end !== null;
+    const prepared =
+      !a.send_approved &&
+      !a.window_confirmed &&
+      a.window_start === null &&
+      a.window_end === null;
+    if (!approved && !prepared) fail("STATE_SCHEMA_INVALID");
+    // An unapproved preparation can only be inspected/resumed, never executed.
+    if (
+      prepared &&
+      (s.provider !== "resend" ||
+        s.current_phase !== "PRECHECK" ||
+        s.phase_status !== "IDLE" ||
+        n !== 0 ||
+        s.terminal_status !== "ACTIVE" ||
+        s.evidence_status !== "NOT_EXECUTED" ||
+        s.failure_reason !== null ||
+        e.executionStatus !== "NOT_EXECUTED" ||
+        ![
+          e.dispatchEvents,
+          e.receiptEvents,
+          e.humanEvents,
+          e.errors,
+          e.email?.transportEvents,
+        ].every((events) => Array.isArray(events) && events.length === 0) ||
+        Object.values(s.timestamps).some((value) => value !== null))
+    )
+      fail("STATE_EVIDENCE_INVALID");
+  }
   if (
     s.run_id !== s.drill_id ||
     n > PHASES.length ||

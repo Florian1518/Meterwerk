@@ -1,3 +1,11 @@
+> Historischer Vorbereitungsstand. Der reale Lauf endete spaeter mit ABORTED / FAIL:
+> Trigger akzeptiert, Primary-Mail laut Operator empfangen, Primary ACK verspaetet;
+> der damalige Bug sperrte durch Terminalisierung die Eskalation. Fix:
+> `61e0bb2a71903ce545e80d0bce01a584ca11ff1c`. Alle 21 Run-Evidence-Dateien bleiben
+> immutable. Aktueller Befund, Aufbewahrung und neue unfreigegebene Vorbereitung:
+> [Retry-Vorbereitung](RESEND-RETRY-PREPARATION.md). Die folgenden Freigaben und
+> Nichtausfuehrungs-Aussagen beschreiben ausschliesslich den damaligen Planstand.
+
 ﻿# Human-On-Call-Drill am 23.11.2026 — vorbereitet, nicht ausgefuehrt
 
 - Drill-ID / Run-ID: `resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee`

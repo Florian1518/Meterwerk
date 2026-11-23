@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { EMAIL_PLAN } from "./oncall-email-provider.mjs";
 import { RESEND_PLANNED_DRILL } from "./oncall-resend-planned-drill.mjs";
 
+import { RESEND_PREPARED_DRILL } from "./oncall-resend-prepared-drill.mjs";
+
 export const RESEND_ENDPOINT = "https://api.resend.com/emails";
 export const resendFail = (code) => {
   throw new Error(code);
@@ -73,6 +75,9 @@ export function assertResendGate({
     state.evidence?.result === "FAIL"
   )
     resendFail("RUN_NOT_SENDABLE");
+  // This separately registered preparation has no approved live window.
+  if (state.run_id === RESEND_PREPARED_DRILL.drill_id)
+    resendFail("LIVE_APPROVAL_REQUIRED");
   const approval = state.live_approval;
   if (
     !approval ||
