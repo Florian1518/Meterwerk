@@ -1,5 +1,6 @@
 ﻿import assert from "node:assert/strict";
-import test from "node:test";
+import test, { before, after } from "node:test";
+import { plannedFixture } from "./helpers/oncall-planned-fixture.mjs";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { RunStore } from "../scripts/oncall-run-store.mjs";
@@ -7,8 +8,34 @@ import { RESEND_PLANNED_DRILL as plan } from "../scripts/oncall-resend-planned-d
 import { assertResendGate } from "../scripts/oncall-resend-config.mjs";
 
 const root = resolve("docs/operations-acceptance/prepared-runs");
-const load = () =>
-  new RunStore(root, plan.drill_id, { readOnly: true }).load().state;
+let syntheticRoot;
+let cleanup;
+before(() => {
+  syntheticRoot = plannedFixture(
+    {
+      after: (fn) => {
+        cleanup = fn;
+      },
+    },
+    {
+      ONCALL_EMAIL_PROVIDER: "resend",
+      ONCALL_RESEND_API_KEY: "re_synthetic_preparation_test_key",
+      ONCALL_EMAIL_FROM: plan.from,
+      ONCALL_EMAIL_PRIMARY: plan.primary,
+      ONCALL_EMAIL_BACKUP: plan.backup,
+      ONCALL_EMAIL_SEND: "false",
+    },
+  );
+});
+after(() => cleanup?.());
+const load = () => {
+  const store = new RunStore(syntheticRoot, plan.drill_id, { readOnly: true });
+  try {
+    return store.load().state;
+  } finally {
+    store.close();
+  }
+};
 const config = { from: plan.from, primary: plan.primary, backup: plan.backup };
 const gate = (state, now, send = "true") =>
   assertResendGate({

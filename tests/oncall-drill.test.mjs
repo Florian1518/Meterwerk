@@ -441,14 +441,15 @@ test("wrong ACK correlation is rejected", async (t) => {
     /CORRELATION_MISMATCH/,
   );
 });
-test("late ACK remains recorded as failed evidence", async (t) => {
+test("late ACK is rejected without recording human evidence", async (t) => {
   const f = fixture(t, { ackDeadlineMs: 100 });
   await delivered(f);
   f.advance(101);
   await assert.rejects(f.runner.humanAck(f.ack()), /HUMAN_ACK_LATE/);
-  assert.equal(f.runner.evidence.humanEvents.length, 2);
-  assert.equal(f.runner.evidence.result, "FAIL");
-  assert.match(readFileSync(f.auditPath, "utf8"), /DRILL_HUMAN_ACK/);
+  assert.equal(f.runner.evidence.humanEvents.length, 0);
+  assert.equal(f.runner.evidence.result, "NOT_EXECUTED");
+  assert.equal(f.runner.phase, "HUMAN_ACK");
+  assert.doesNotMatch(readFileSync(f.auditPath, "utf8"), /DRILL_HUMAN_ACK/);
 });
 test("controlled operator step records optional diagnosis and response separately", async (t) => {
   const f = fixture(t);
@@ -723,4 +724,22 @@ test("preconditions do not execute provider code", () => {
     () => checkPreconditions({ mode: "LIVE" }, { id: "unconfigured" }),
     /LIVE_APPROVAL_REQUIRED/,
   );
+});
+
+test("persisted evidence failure during ACK validation remains terminal", async (t) => {
+  const f = fixture(
+    t,
+    {},
+    {
+      validatePrimaryAck() {
+        throw new Error("STATE_EVIDENCE_INVALID");
+      },
+    },
+  );
+  await delivered(f);
+  await assert.rejects(f.runner.humanAck(f.ack()), /STATE_EVIDENCE_INVALID/);
+  assert.equal(f.runner.evidence.executionStatus, "ABORTED");
+  assert.equal(f.runner.evidence.result, "FAIL");
+  assert.equal(f.runner.evidence.humanEvents.length, 0);
+  await assert.rejects(f.runner.humanAck(f.ack()), /INVALID_TRANSITION/);
 });

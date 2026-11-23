@@ -579,3 +579,13 @@ Der zentrale `EMAIL_PLAN` bindet Capture, SMTP und Resend an den Absender `alert
 Fuer den [einzeln vorbereiteten Drill vom 23.11.2026](operations-acceptance/RESEND-DRILL-20261123.md) waehlt das Resend-Gate ein separates versioniertes Fenster nur bei exakt passender Run-ID, Correlation-ID und Freigabereferenz. Der allgemeine EMAIL_PLAN und SMTP bleiben beim historischen Fenster. Ein initialer versiegelter RunStore dokumentiert ausschliesslich die Vorbereitung; Versand und Live-Ausfuehrung bleiben separat gesperrt.
 
 Die gemeinsame reine ACK-Validierung (`scripts/oncall-ack-evidence.mjs`) prueft Live-Human-Events, Empfaenger-/Identitaetsnachweis und dauerhafte Transport-Evidence im Runner, in RunStore-Checkpoints und bei der Finalisierung. Der Normalpfad `primary_ack` bleibt auf die Fuenf-Minuten-Frist begrenzt. `backup_ack_after_escalation` erfordert eine eindeutige erfolgreiche Eskalation desselben Runs an den genehmigten Backup, erst nach Fristablauf; Empfang und ACK muessen zeitlich darauf folgen. Beide Wege autorisieren denselben Resolve-Dispatch. ACK-Pfadfelder werden aus den Nachweisen abgeleitet und auf Widersprueche geprueft, nicht als Client-Freigabe uebernommen. Resume rekonstruiert auch Backup-ACK aus dem Operator-Audit und prueft erneut; es erzeugt kein Human-ACK aus Transportannahme. Finalisierte Runs weisen weitere Aktionen ohne neue Audit- oder Zustandsaenderung ab. Historische Live-Checkpoints ohne die neuen Identitaets-/Pfadfelder werden nach abgeschlossener ACK-Phase nicht stillschweigend migriert; der vorhandene ungestartete Vorbereitungscheckpoint bleibt kompatibel.
+
+### Korrigierbare On-Call-Operator-Eingaben
+
+ACK-Eingaben werden vor dem schreibenden Phasenschritt validiert. Nur bekannte
+Eingabefehler in dieser Validierung sind recoverable; insbesondere bleibt ein
+verspaeteter Primary ACK ohne Human-Evidence und ohne terminalen Status. Nach
+Fristablauf bleibt die Eskalation moeglich. Fehler der Persistierung oder
+widerspruechliche Evidence werden weiterhin fail closed behandelt. Keine globale
+Ausnahme anhand eines Fehlercodes nach Zustandsaenderungen. Siehe
+[operational finding und Ablauf](operations-acceptance/resend-human-drill-channel.md).

@@ -80,3 +80,62 @@ Nach Ablauf der Primary-ACK-Frist und genau einer erfolgreich angenommenen Eskal
 Neue Top-Level-Evidence-Felder: `ack_actor`, `ack_recipient`, `ack_path` (`primary_ack` oder `backup_ack_after_escalation`), `primary_ack_missing`, `backup_escalation_sent`, `backup_ack_timestamp` und `resolve_authorized_by_ack_path`. Sie bleiben vor einem Nachweis leer; Live-ACK setzt sie erst nach erfolgreicher Validierung. Ein Backup-ACK aktualisiert nicht `email.primary_ack_timestamp`. API-Annahme der Eskalation ist weiterhin kein Nachweis der Zustellung; dieser muss durch den bestaetigten Human-Empfang belegt werden. Widerspruechliche Pfade, Empfaenger, Identitaeten, Message-IDs oder Zeitpunkte sperren Resolve, Resume bzw. Finalisierung. Synthetic Capture-/Loopback-Laeufe behalten `synthetic=true` und `synthetic_human_ack`; Live-Pfadtests verwenden ausschliesslich als synthetic gekennzeichnete temporaere Fixtures und Mock-Requests.
 
 Die unveraenderten Live-Gates pruefen weiter Send-Schalter, explizite Run-/Adress-/Zeitfensterfreigabe und persistierte Dispatch-Intents. Keine zweite Trigger-, Eskalations- oder Resolve-Nachricht. Wiederaufnahme nach Eskalation und nach Backup-ACK liest nur lokale Nachweise; sie sendet nicht automatisch erneut.
+
+## Operational Finding vom 23.11.2026: verspaeteter Primary ACK
+
+Run: `resend-20261123-9533d9f7-6721-408b-8a42-009b5e57bfee`.
+Correlation-ID: `drill:ab224de3-39f5-486e-8689-15545bb4b8b6`.
+
+Laut realem Operator-Bericht nahm Resend den Trigger erfolgreich an und die
+Primary-Mail wurde tatsaechlich empfangen. Der Primary ACK erfolgte erst nach der
+Fuenf-Minuten-Frist. `ack-primary` lehnte ihn mit `HUMAN_ACK_INVALID` ab,
+terminalisierte den Run dabei aber faelschlich als `ABORTED / FAIL`. Die danach
+notwendige Eskalation wurde durch `RUN_TERMINAL` blockiert. API-Annahme und
+berichteter Postfachempfang sind getrennte Nachweise; ein gueltiger Human ACK oder
+eine erfolgreiche operative Gesamtabnahme folgt daraus nicht.
+
+Die bestehende reale Run-Evidence bleibt unveraendert `ABORTED / FAIL`. Kein Reset,
+keine Reparatur historischer Checkpoints und kein nachtraegliches PASS. Dieses
+Finding wird vor dem naechsten realen Drill durch die lokale Korrektur und die
+Offline-Regression behoben; ein weiterer realer Drill bleibt separat erforderlich.
+
+Der Runner prueft korrigierbare ACK-Eingaben jetzt vor Beginn der schreibenden
+Phase. Ein verspaeteter Primary ACK liefert `HUMAN_ACK_LATE` und einen erfolglosen
+CLI-Exit, ohne ACK-Events oder ACK-Zeitstempel zu speichern. Der Run bleibt in
+`HUMAN_ACK / ACTIVE`, mit `primary_ack=no`,
+`escalation_provider_accepted=no` und `final_result=NOT_EXECUTED`.
+Danach ist `pnpm drill:oncall:operator:escalate -- <run-id>` bei abgelaufener Frist
+und erfuellten Versand-/Freigabe-Gates moeglich. Backup ACK, Resolve und Finalize
+koennen anschliessend regulaer folgen. Das gilt fuer kuenftig aktive Runs, nicht fuer
+den historischen abgebrochenen Run und nicht als neue Versandfreigabe.
+
+Falscher ACK-Text, falsche manuelle Correlation-ID, nicht bestaetigte Identitaet,
+leere oder ungueltige Eingaben bleiben korrigierbar. Der CLI kann beim Resume
+weiterhin Resume-Metadaten und einen Checkpoint anhaengen; dies bestaetigt keinen
+Human ACK. Nur bekannte Eingabefehler in der schreibfreien Validierung sind
+recoverable. Fehler nach Beginn der Phase bleiben terminal; persistierte
+Widersprueche, Tampering und Corruption bleiben fail closed. Unklare
+Versandergebnisse und die vorhandenen Duplicate-Send-/Resolve-Sperren werden
+nicht freigegeben. Es gibt keinen neuen Abort- oder Reset-Befehl.
+
+Regressionen erzeugen ausschliesslich frische temporaere synthetische Runs und
+injizieren einen Request-Mock. Sie kopieren keine operative Evidence mehr.
+Die Prozessumgebung bleibt `ONCALL_EMAIL_SEND=false`; nur das isolierte
+Mock-Konfigurationsobjekt setzt den Schalter zum Testen der Versand-Gates auf
+`true`. Der Netzwerk-Guard blockiert externe Ziele. Keine externe API-Anfrage,
+keine E-Mail, kein Push und kein Deployment fuer diese Korrektur.
+
+Validierung der Korrektur: 303 Node-Tests und 566 allgemeine Tests in 55 Dateien
+bestanden. Die Regression prueft Late Primary ACK -> Fehler -> ACTIVE ->
+Eskalation -> Backup ACK -> Resolve -> Finalize sowie falschen Text, falsche
+Correlation-ID, nicht bestaetigte Identitaet, leere Eingabe, Tampering und
+Duplicate-Send-/Resolve-Schutz. TypeScript mit Prisma-Generierung, ESLint,
+Prettier, Build, Dokumentationspruefungen, Syntax/Whitespace und Secret-Scan
+(0 Findings) bestanden. Die allgemeine Suite lief mit einem Worker ausserhalb
+der Windows-Sandbox, weil deren Benutzerabfrage mit ENOMEM scheiterte. Fuer
+embedded-postgres wurde ausschliesslich der lokale Alias localhost vor dem
+unveraenderten Netzwerk-Guard auf 127.0.0.1 festgelegt. Die separate
+`test:integration`-Kette blieb durch die fehlende freigegebene Demo-Konfiguration
+gesperrt; kein Demo-Seed wurde ausgefuehrt. Alle 21 vorhandenen Dateien des realen
+Runs wurden per SHA-256 vor/nach der Arbeit unveraendert bestaetigt. Versiegelte
+Checkpoints und Transport-Evidence sind vom Formatter ausgeschlossen.

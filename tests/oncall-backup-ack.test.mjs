@@ -211,7 +211,8 @@ for (const [name, escalate, ms, patch] of [
     f.set(ms);
     await assert.rejects(f.runner.humanAck(f.ack(true, patch)));
     assert.equal(f.requests.length, escalate ? 2 : 1);
-    assert.equal(f.store.load().state.terminal_status, "ABORTED");
+    assert.equal(f.store.load().state.terminal_status, "ACTIVE");
+    assert.deepEqual(f.runner.evidence.humanEvents, []);
   });
 
 test("synthetic fixture: Resolve without ACK and duplicate Trigger fail closed", async (t) => {

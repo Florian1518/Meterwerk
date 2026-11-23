@@ -691,13 +691,19 @@ export class OnCallDrill {
       fail("AUDIT_UNAVAILABLE");
     }
   }
-  async #step(phase, action) {
+  async #step(phase, action, validateInput) {
     // Concurrent calls are rejected without corrupting an in-flight audit.
     if (this.#busy || this.#failed || this.#index === PHASES.length)
       fail("INVALID_TRANSITION");
     this.#busy = true;
+    let validatingInput = false;
     try {
       if (this.#failed || this.phase !== phase) fail("INVALID_TRANSITION");
+      // Only read-only input validation is recoverable. Once the phase starts,
+      // evidence, provider and persistence failures remain terminal.
+      validatingInput = true;
+      validateInput?.();
+      validatingInput = false;
       this.#audit({ type: "DRILL_PHASE_STARTED", phase, atUtc: this.#time() });
       this.#phaseStatus = "STARTED";
       this.#save();
@@ -713,6 +719,16 @@ export class OnCallDrill {
       this.#phaseResultAt = null;
       this.#save();
     } catch (error) {
+      if (
+        validatingInput &&
+        [
+          "HUMAN_ACK_MISSING",
+          "HUMAN_ACK_INVALID",
+          "HUMAN_ACK_LATE",
+          "CORRELATION_MISMATCH",
+        ].includes(error?.message)
+      )
+        throw error;
       this.#failed = true;
       this.#e.executionStatus = "ABORTED";
       this.#e.result = "FAIL";
@@ -944,124 +960,150 @@ export class OnCallDrill {
   deliveryReceipt() {
     return this.#step("DELIVERY_RECEIPT", () => this.#receipt("trigger"));
   }
-  humanAck(input) {
-    return this.#step("HUMAN_ACK", () => {
-      if (!input) fail("HUMAN_ACK_MISSING");
-      const {
-        correlationKey,
-        kind,
-        actorRef,
-        evidenceRef,
-        receiptConfirmed,
-        receiptAtUtc,
-        acknowledgedAtUtc,
-        diagnosisAtUtc,
-        responseAtUtc,
-      } = input;
-      if (correlationKey !== this.#config.correlationKey)
-        fail("CORRELATION_MISMATCH");
+  #validateHumanAckInput(input) {
+    if (!input) fail("HUMAN_ACK_MISSING");
+    const {
+      correlationKey,
+      kind,
+      actorRef,
+      evidenceRef,
+      receiptConfirmed,
+      receiptAtUtc,
+      acknowledgedAtUtc,
+      diagnosisAtUtc,
+      responseAtUtc,
+    } = input;
+    if (correlationKey !== this.#config.correlationKey)
+      fail("CORRELATION_MISMATCH");
+    if (
+      kind !==
+        (this.#e.mode === "LIVE_DRILL" ? "human_ack" : "synthetic_human_ack") ||
+      receiptConfirmed !== true ||
+      !id(actorRef) ||
+      !id(evidenceRef) ||
+      !utc(receiptAtUtc) ||
+      !utc(acknowledgedAtUtc) ||
+      Date.parse(receiptAtUtc) < Date.parse(this.#e.timestamps.deliveryAtUtc) ||
+      Date.parse(acknowledgedAtUtc) < Date.parse(receiptAtUtc) ||
+      Date.parse(acknowledgedAtUtc) > Date.parse(this.#time())
+    )
+      fail("HUMAN_ACK_INVALID");
+    for (const t of [diagnosisAtUtc, responseAtUtc])
       if (
-        kind !==
-          (this.#e.mode === "LIVE_DRILL"
-            ? "human_ack"
-            : "synthetic_human_ack") ||
-        receiptConfirmed !== true ||
-        !id(actorRef) ||
-        !id(evidenceRef) ||
-        !utc(receiptAtUtc) ||
-        !utc(acknowledgedAtUtc) ||
-        Date.parse(receiptAtUtc) <
-          Date.parse(this.#e.timestamps.deliveryAtUtc) ||
-        Date.parse(acknowledgedAtUtc) < Date.parse(receiptAtUtc) ||
-        Date.parse(acknowledgedAtUtc) > Date.parse(this.#time())
+        t !== undefined &&
+        (!utc(t) ||
+          Date.parse(t) < Date.parse(acknowledgedAtUtc) ||
+          Date.parse(t) > Date.parse(this.#time()))
       )
         fail("HUMAN_ACK_INVALID");
-      for (const t of [diagnosisAtUtc, responseAtUtc])
-        if (
-          t !== undefined &&
-          (!utc(t) ||
-            Date.parse(t) < Date.parse(acknowledgedAtUtc) ||
-            Date.parse(t) > Date.parse(this.#time()))
-        )
-          fail("HUMAN_ACK_INVALID");
-      const backupAck = actorRef === "backup-recipient";
-      if (backupAck && this.#e.mode !== "LIVE_DRILL") fail("HUMAN_ACK_INVALID");
-      if (this.#e.mode === "LIVE_DRILL") {
-        if (typeof this.#provider?.validateHumanAck !== "function")
-          fail("HUMAN_ACK_INVALID");
-        this.#provider.validateHumanAck(input);
-      } else this.#provider?.validatePrimaryAck?.(input);
-      Object.assign(this.#e.timestamps, {
-        humanReceiptAtUtc: receiptAtUtc,
-        acknowledgedAtUtc,
-        diagnosisAtUtc: diagnosisAtUtc ?? null,
-        responseAtUtc: responseAtUtc ?? null,
-      });
-      for (const [event, occurredAtUtc] of [
-        ["SEEN", receiptAtUtc],
-        ["ACK", acknowledgedAtUtc],
-        ["DIAGNOSIS", diagnosisAtUtc],
-        ["REPAIR_START", responseAtUtc],
-      ]) {
-        if (!occurredAtUtc) continue;
-        this.#e.humanEvents.push({
-          event,
+    const backupAck = actorRef === "backup-recipient";
+    if (backupAck && this.#e.mode !== "LIVE_DRILL") fail("HUMAN_ACK_INVALID");
+    if (this.#e.mode === "LIVE_DRILL") {
+      if (typeof this.#provider?.validateHumanAck !== "function")
+        fail("PROVIDER_CAPABILITY_MISSING");
+      this.#provider.validateHumanAck(input);
+    } else this.#provider?.validatePrimaryAck?.(input);
+    const escalation = this.evidence.email?.transportEvents?.find(
+      (event) => event.classification === "escalation",
+    );
+    if (
+      backupAck &&
+      (!escalation ||
+        Date.parse(receiptAtUtc) <
+          Date.parse(escalation.server_accept_timestamp))
+    )
+      fail("HUMAN_ACK_INVALID");
+    if (!backupAck && escalation) fail("HUMAN_ACK_INVALID");
+    if (
+      !backupAck &&
+      Date.parse(acknowledgedAtUtc) -
+        Date.parse(this.#e.timestamps.deliveryAtUtc) >
+        this.#config.ackDeadlineMs
+    )
+      fail("HUMAN_ACK_LATE");
+  }
+  humanAck(input) {
+    return this.#step(
+      "HUMAN_ACK",
+      () => {
+        const {
+          correlationKey,
+          kind,
           actorRef,
-          identityEvidenceRef:
-            this.#e.mode === "LIVE_DRILL" ? evidenceRef : null,
-          correlationId: correlationKey,
-          occurredAtUtc,
-          capturedAtUtc: this.#time(),
-          channelRef:
-            this.#e.mode === "LIVE_DRILL" ? "email-operator" : "local-operator",
           evidenceRef,
-          ackKind: kind,
+          receiptAtUtc,
+          acknowledgedAtUtc,
+          diagnosisAtUtc,
+          responseAtUtc,
+        } = input;
+        const backupAck = actorRef === "backup-recipient";
+        Object.assign(this.#e.timestamps, {
+          humanReceiptAtUtc: receiptAtUtc,
+          acknowledgedAtUtc,
+          diagnosisAtUtc: diagnosisAtUtc ?? null,
+          responseAtUtc: responseAtUtc ?? null,
+        });
+        for (const [event, occurredAtUtc] of [
+          ["SEEN", receiptAtUtc],
+          ["ACK", acknowledgedAtUtc],
+          ["DIAGNOSIS", diagnosisAtUtc],
+          ["REPAIR_START", responseAtUtc],
+        ]) {
+          if (!occurredAtUtc) continue;
+          this.#e.humanEvents.push({
+            event,
+            actorRef,
+            identityEvidenceRef:
+              this.#e.mode === "LIVE_DRILL" ? evidenceRef : null,
+            correlationId: correlationKey,
+            occurredAtUtc,
+            capturedAtUtc: this.#time(),
+            channelRef:
+              this.#e.mode === "LIVE_DRILL"
+                ? "email-operator"
+                : "local-operator",
+            evidenceRef,
+            ackKind: kind,
+            ...(this.#e.mode === "LIVE_DRILL"
+              ? {
+                  runId: this.#e.runId,
+                  recipient: input.recipient,
+                  identityConfirmed: input.identityConfirmed,
+                  ackPath: backupAck
+                    ? "backup_ack_after_escalation"
+                    : "primary_ack",
+                }
+              : {}),
+            recordingMethod: "operator_recorded_acknowledgement",
+          });
+        }
+        this.#audit({
+          type: input.recoveredFromAudit
+            ? "DRILL_HUMAN_ACK_RECONCILED"
+            : "DRILL_HUMAN_ACK",
+          correlationId: this.#config.correlationKey,
+          kind,
+          actorRef,
           ...(this.#e.mode === "LIVE_DRILL"
             ? {
-                runId: this.#e.runId,
                 recipient: input.recipient,
                 identityConfirmed: input.identityConfirmed,
-                ackPath: backupAck
-                  ? "backup_ack_after_escalation"
-                  : "primary_ack",
               }
             : {}),
-          recordingMethod: "operator_recorded_acknowledgement",
+          receiptAtUtc,
+          acknowledgedAtUtc,
+          evidenceRef,
+          diagnosisAtUtc: diagnosisAtUtc ?? null,
+          responseAtUtc: responseAtUtc ?? null,
         });
-      }
-      this.#audit({
-        type: input.recoveredFromAudit
-          ? "DRILL_HUMAN_ACK_RECONCILED"
-          : "DRILL_HUMAN_ACK",
-        correlationId: this.#config.correlationKey,
-        kind,
-        actorRef,
-        ...(this.#e.mode === "LIVE_DRILL"
-          ? {
-              recipient: input.recipient,
-              identityConfirmed: input.identityConfirmed,
-            }
-          : {}),
-        receiptAtUtc,
-        acknowledgedAtUtc,
-        evidenceRef,
-        diagnosisAtUtc: diagnosisAtUtc ?? null,
-        responseAtUtc: responseAtUtc ?? null,
-      });
-      // Preserve late observations in both audit and failure evidence.
-      if (
-        !backupAck &&
-        Date.parse(acknowledgedAtUtc) -
-          Date.parse(this.#e.timestamps.deliveryAtUtc) >
-          this.#config.ackDeadlineMs
-      )
-        fail("HUMAN_ACK_LATE");
-      if (this.#e.mode === "LIVE_DRILL")
-        Object.assign(
-          this.#e,
-          liveAckFields(this.evidence, this.#config.liveApproval),
-        );
-    });
+        if (this.#e.mode === "LIVE_DRILL")
+          Object.assign(
+            this.#e,
+            liveAckFields(this.evidence, this.#config.liveApproval),
+          );
+      },
+      () => this.#validateHumanAckInput(input),
+    );
   }
   async escalate() {
     if (

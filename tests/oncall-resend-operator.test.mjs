@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { plannedFixture } from "./helpers/oncall-planned-fixture.mjs";
+import { RunStore } from "../scripts/oncall-run-store.mjs";
 import {
   readOperatorStatus,
   runOperatorAction,
@@ -11,10 +12,6 @@ import {
 import { RESEND_PLANNED_DRILL as PLAN } from "../scripts/oncall-resend-planned-drill.mjs";
 import { EMAIL_PLAN } from "../scripts/oncall-email-provider.mjs";
 
-const prepared = join(
-  process.cwd(),
-  "docs/operations-acceptance/prepared-runs",
-);
 const envFor = (send = "true") => ({
   ONCALL_EMAIL_PROVIDER: "resend",
   ONCALL_RESEND_API_KEY: "re_synthetic_operator_test_key",
@@ -24,11 +21,7 @@ const envFor = (send = "true") => ({
   ONCALL_EMAIL_SEND: send,
 });
 function fixture(t, send = "true") {
-  const root = mkdtempSync(join(tmpdir(), "operator-cli-synthetic-"));
-  cpSync(join(prepared, PLAN.drill_id), join(root, PLAN.drill_id), {
-    recursive: true,
-  });
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const root = plannedFixture(t, envFor(send));
   let at = PLAN.window_start;
   const requests = [];
   const answers = [];
@@ -51,6 +44,7 @@ function fixture(t, send = "true") {
   return {
     options,
     requests,
+    answers,
     set(ms) {
       at = new Date(Date.parse(PLAN.window_start) + ms).toISOString();
     },
@@ -68,9 +62,11 @@ function fixture(t, send = "true") {
   };
 }
 
-test("operator status reads the prepared run without changing its state", () => {
-  const secret = "re_synthetic_operator_never_print_this";
+test("operator status reads the prepared run without changing its state", (t) => {
+  const f = fixture(t, "false");
+  const secret = "re_synthetic_operator_test_never_print_this";
   const status = readOperatorStatus(PLAN.drill_id, {
+    root: f.options.root,
     env: { ONCALL_EMAIL_SEND: "false", ONCALL_RESEND_API_KEY: secret },
   });
   assert.equal(status.run_id, PLAN.drill_id);
@@ -156,10 +152,22 @@ test("operator escalation then backup ACK resolves and finalizes the same run", 
     runOperatorAction("escalate", PLAN.drill_id, f.options),
     /ACK_DEADLINE_NOT_REACHED/,
   );
-  f.set(300_000);
+  f.set(300_001);
+  f.ack("primary-recipient");
+  const before = snapshot(f);
+  await assert.rejects(
+    runOperatorAction("ack-primary", PLAN.drill_id, f.options),
+    /HUMAN_ACK_LATE/,
+  );
+  assertAckStateUnchanged(snapshot(f), before);
+  assertActiveWithoutAck(f);
   assert.equal(
     (await runOperatorAction("escalate", PLAN.drill_id, f.options)).result,
     "ESCALATION_ACCEPTED",
+  );
+  await assert.rejects(
+    runOperatorAction("escalate", PLAN.drill_id, f.options),
+    /DUPLICATE_EMAIL/,
   );
   f.set(360_000);
   f.ack("backup-recipient");
@@ -168,6 +176,10 @@ test("operator escalation then backup ACK resolves and finalizes the same run", 
     "BACKUP_ACK_RECORDED",
   );
   await runOperatorAction("resolve", PLAN.drill_id, f.options);
+  await assert.rejects(
+    runOperatorAction("resolve", PLAN.drill_id, f.options),
+    /INVALID_TRANSITION/,
+  );
   assert.equal(
     (await runOperatorAction("finalize", PLAN.drill_id, f.options)).result,
     "PASSED",
@@ -197,3 +209,99 @@ test("operator rejects a backup ACK when escalation has not occurred", async (t)
   );
   assert.equal(f.requests.length, 1);
 });
+
+function snapshot(f) {
+  const store = new RunStore(f.options.root, PLAN.drill_id, { readOnly: true });
+  try {
+    return store.load().state;
+  } finally {
+    store.close();
+  }
+}
+function assertActiveWithoutAck(f) {
+  const status = readOperatorStatus(PLAN.drill_id, f.options);
+  assert.equal(status.phase, "HUMAN_ACK");
+  assert.equal(status.terminal_status, "ACTIVE");
+  assert.equal(status.primary_ack, "no");
+  assert.equal(status.escalation_provider_accepted, "no");
+  assert.equal(status.final_result, "NOT_EXECUTED");
+  assert.deepEqual(snapshot(f).evidence.humanEvents, []);
+}
+for (const [label, answers, error] of [
+  ["wrong text", ["ACK wrong-run"], /HUMAN_ACK_TEXT_MISMATCH/],
+  ["empty input", [""], /HUMAN_ACK_TEXT_MISMATCH/],
+  [
+    "identity denied",
+    [`ACK ${PLAN.drill_id}`, "nein"],
+    /HUMAN_IDENTITY_UNCONFIRMED/,
+  ],
+  [
+    "wrong correlation",
+    [`ACK ${PLAN.drill_id}`, "ja", "drill:wrong"],
+    /CORRELATION_MISMATCH/,
+  ],
+  [
+    "empty timestamp",
+    [`ACK ${PLAN.drill_id}`, "ja", PLAN.correlation_key, "", "", ""],
+    /HUMAN_ACK_INVALID/,
+  ],
+])
+  test(`operator validation is recoverable: ${label}`, async (t) => {
+    const f = fixture(t);
+    await runOperatorAction("trigger", PLAN.drill_id, f.options);
+    const before = snapshot(f);
+    f.answers.push(...answers);
+    await assert.rejects(
+      runOperatorAction("ack-primary", PLAN.drill_id, f.options),
+      error,
+    );
+    assertActiveWithoutAck(f);
+    assertAckStateUnchanged(snapshot(f), before);
+    f.set(60_000);
+    f.ack("primary-recipient");
+    assert.equal(
+      (await runOperatorAction("ack-primary", PLAN.drill_id, f.options)).result,
+      "PRIMARY_ACK_RECORDED",
+    );
+    assert.equal(f.requests.length, 1);
+  });
+
+test("operator state tampering stays fail closed and cannot send", async (t) => {
+  const f = fixture(t);
+  await runOperatorAction("trigger", PLAN.drill_id, f.options);
+  const dir = join(f.options.root, PLAN.drill_id, "checkpoints");
+  const path = join(dir, readdirSync(dir).sort().at(-1));
+  const original = readFileSync(path, "utf8");
+  writeFileSync(path, original.replace("HUMAN_ACK", "RESOLVE"));
+  f.set(360_000);
+  await assert.rejects(
+    runOperatorAction("escalate", PLAN.drill_id, f.options),
+    /STATE_/,
+  );
+  assert.equal(f.requests.length, 1);
+  assert.equal(
+    readFileSync(path, "utf8"),
+    original.replace("HUMAN_ACK", "RESOLVE"),
+  );
+});
+
+function assertAckStateUnchanged(after, before) {
+  // Resuming a command appends its own checkpoint and resume audit metadata.
+  for (const key of [
+    "current_phase",
+    "phase_status",
+    "terminal_status",
+    "evidence_status",
+    "failure_reason",
+    "timestamps",
+  ])
+    assert.deepEqual(after[key], before[key]);
+  for (const key of [
+    "humanEvents",
+    "errors",
+    "phases",
+    "dispatchEvents",
+    "receiptEvents",
+  ])
+    assert.deepEqual(after.evidence[key], before.evidence[key]);
+}

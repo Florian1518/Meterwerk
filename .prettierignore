@@ -8,3 +8,8 @@ prisma/migrations
 next-env.d.ts
 .test-edge-queue.json
 .meterwerk-queue.json
+
+# Sealed operational evidence: formatting would invalidate its hashes.
+docs/operations-acceptance/prepared-runs/**/checkpoints/
+docs/operations-acceptance/prepared-runs/**/resend/
+docs/operations-acceptance/prepared-runs/**/smtp/
