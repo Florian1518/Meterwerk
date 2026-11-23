@@ -94,7 +94,7 @@ test("timeout, cancellation and gate revocation never retry", async (t) => {
     .reopen()
     .trigger(f.payload("trigger"), { signal: controller.signal });
   controller.abort();
-  await assert.rejects(pending, /OPERATOR_REVIEW/);
+  await assert.rejects(pending, /TIMEOUT_UNKNOWN/);
   assert.equal(
     f.reopen().emailEvidence().transportEvents[0].transport_result,
     "TIMEOUT",
@@ -679,6 +679,50 @@ test("existing runner and RunStore persist RESEND attempt; uncertain result bloc
       }),
       /RUN_TERMINAL/,
     );
+    assert.equal(f.events.length, 1);
+  } finally {
+    store.close();
+  }
+});
+
+test("transport timeout yields TIMEOUT_UNKNOWN and keeps the send non-retryable", async (t) => {
+  const f = fixture(t, "timeout");
+  const store = new RunStore(join(f.directory, "timeout-runs"), "resend-test", {
+    create: true,
+  });
+  const config = {
+    drillId: "resend-test",
+    correlationKey: "drill:resend-test",
+    mode: "LIVE_DRILL",
+    environment: "drill",
+    liveApproval: approval(f.env),
+  };
+  const provider = createResendEmailProvider({
+    store,
+    env: f.env,
+    now: f.now,
+    request: f.request,
+  });
+  const runner = new OnCallDrill(config, {
+    provider,
+    persistence: store,
+    auditPath: store.auditPath,
+    now: f.now,
+  });
+  try {
+    await runner.precheck();
+    await assert.rejects(runner.trigger(), /TIMEOUT_UNKNOWN/);
+    assert.equal(runner.evidence.executionStatus, "ABORTED");
+    assert.equal(runner.evidence.result, "FAIL");
+    assert.equal(
+      runner.evidence.email.transportEvents[0].transport_result,
+      "TIMEOUT",
+    );
+    assert.equal(
+      runner.evidence.email.transportEvents[0].ambiguity_state,
+      "OPERATOR_REVIEW_REQUIRED",
+    );
+    await assert.rejects(runner.trigger(), /INVALID_TRANSITION/);
     assert.equal(f.events.length, 1);
   } finally {
     store.close();

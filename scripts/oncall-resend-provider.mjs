@@ -196,6 +196,7 @@ export function createResendEmailProvider({
         result.transport_result === "RESEND_ACCEPTED" ? now() : null,
     };
     atomicWrite(recordPath(action, "result"), seal(evidence));
+    if (result.transport_result === "TIMEOUT") resendFail("TIMEOUT_UNKNOWN");
     if (result.transport_result !== "RESEND_ACCEPTED")
       resendFail(
         result.ambiguity_state === "OPERATOR_REVIEW_REQUIRED"
