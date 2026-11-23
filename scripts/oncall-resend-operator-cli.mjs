@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { RunStore } from "./oncall-run-store.mjs";
 import { OnCallDrill } from "./oncall-drill.mjs";
 import { createResendEmailProvider } from "./oncall-resend-provider.mjs";
+import { appendAudit } from "./wal-watchdog.mjs";
 import {
   resendConfiguration,
   assertResendGate,
@@ -61,6 +62,9 @@ const SAFE_OPERATOR_ERRORS = new Set([
   "STATE_EVIDENCE_INVALID",
   "STATE_AUDIT_INVALID",
   "TIMEOUT_UNKNOWN",
+  "DRILL_WINDOW_ACTIVE",
+  "INCOMPLETE_CLOSE_NOT_ALLOWED",
+  "OPERATOR_CONFIRMATION_REQUIRED",
 ]);
 export function safeOperatorError(error) {
   return SAFE_OPERATOR_ERRORS.has(error?.message)
@@ -222,13 +226,16 @@ async function collectAck(io, { runId, correlationId, recipient, actor }) {
     FAIL("CORRELATION_MISMATCH");
   const receiptAtUtc = await ask(
     io,
-    "Tatsaechlicher Empfangszeitpunkt UTC (ISO 8601 Millisekunden)",
+    "Tatsaechlicher Empfangszeitpunkt der Trigger-Mail UTC (ISO 8601, z. B. 2026-11-23T13:36:00.000Z)",
   );
   const acknowledgedAtUtc = await ask(
     io,
-    "Tatsaechlicher ACK-Zeitpunkt UTC (ISO 8601 Millisekunden)",
+    "Tatsaechlicher Human-ACK-Zeitpunkt UTC (ISO 8601, z. B. 2026-11-23T13:43:00.000Z)",
   );
-  const evidenceRef = await ask(io, "Evidence-Referenz des Human ACK");
+  const evidenceRef = await ask(
+    io,
+    "Evidence-Referenz des Human ACK (z. B. phone:mahsa:20261123T144300)",
+  );
   const runConfirmation =
     actor === "backup-recipient"
       ? await ask(io, `Run-ID bestaetigen (${runId})`)
@@ -246,6 +253,99 @@ async function collectAck(io, { runId, correlationId, recipient, actor }) {
     receiptAtUtc,
     acknowledgedAtUtc,
   };
+}
+async function closeIncompleteRun({ runId, root, now, io }) {
+  const store = new RunStore(root, runId);
+  try {
+    const state = checkStateBinding(store.load().state);
+    const closedAtUtc = now();
+    if (
+      !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(closedAtUtc) ||
+      !Number.isFinite(Date.parse(closedAtUtc)) ||
+      new Date(closedAtUtc).toISOString() !== closedAtUtc
+    )
+      FAIL("INVALID_CLOCK");
+    if (state.terminal_status !== "ACTIVE") FAIL("RUN_TERMINAL");
+    if (Date.parse(closedAtUtc) < Date.parse(state.live_approval.window_end))
+      FAIL("DRILL_WINDOW_ACTIVE");
+    const evidence = state.evidence;
+    const transportEvents = evidence.email?.transportEvents ?? [];
+    if (
+      state.current_phase !== "HUMAN_ACK" ||
+      state.phase_status !== "IDLE" ||
+      !state.live_approval.send_approved ||
+      !state.live_approval.window_confirmed ||
+      !evidence.dispatchEvents.some(
+        (event) =>
+          event.action === "TRIGGER" &&
+          event.outcome === "ACCEPTED" &&
+          event.correlationId === state.correlation_key,
+      ) ||
+      evidence.dispatchEvents.length !== 1 ||
+      evidence.receiptEvents.filter((event) => event.action === "TRIGGER")
+        .length !== 1 ||
+      evidence.humanEvents.some((event) => event.event === "ACK") ||
+      state.timestamps.acknowledgedAtUtc !== null ||
+      transportEvents.some((event) =>
+        ["escalation", "resolve"].includes(event.classification),
+      ) ||
+      evidence.dispatchEvents.some((event) => event.action === "RESOLVE") ||
+      evidence.receiptEvents.some((event) => event.action === "RESOLVE") ||
+      state.timestamps.resolveAtUtc !== null ||
+      state.timestamps.resolveReceiptAtUtc !== null ||
+      evidence.result !== "NOT_EXECUTED" ||
+      evidence.executionStatus !== "RUNNING" ||
+      evidence.errors.length !== 0
+    )
+      FAIL("INCOMPLETE_CLOSE_NOT_ALLOWED");
+    const confirmation = await ask(
+      io,
+      "Primaere Trigger-Mail manuell empfangen und Fenster abgelaufen bestaetigt? (ja/nein)",
+    );
+    if (confirmation.toLowerCase() !== "ja")
+      FAIL("OPERATOR_CONFIRMATION_REQUIRED");
+    const close = {
+      reason: "WINDOW_EXPIRED_NO_VALID_ACK",
+      closedAtUtc,
+      triggerProviderAccepted: true,
+      primaryDeliveryObservedManually: true,
+      validPrimaryAckPersisted: false,
+      escalationPerformed: false,
+      backupAckPersisted: false,
+      resolvePersisted: false,
+      windowExpired: true,
+      noSendAfterWindowClose: true,
+      drillSuccessEvidence: false,
+      confirmationSource: "operator-confirmation",
+    };
+    appendAudit(store.auditPath, {
+      type: "DRILL_INCOMPLETE_CLOSED",
+      runId: state.run_id,
+      correlationId: state.correlation_key,
+      ...close,
+    });
+    const snapshot = structuredClone(state);
+    snapshot.terminal_status = "ABORTED";
+    snapshot.evidence_status = "FAIL";
+    snapshot.failure_reason = "WINDOW_EXPIRED_INCOMPLETE";
+    snapshot.evidence.result = "FAIL";
+    snapshot.evidence.executionStatus = "ABORTED";
+    snapshot.evidence.operatorClose = close;
+    snapshot.evidence.errors.push({
+      phase: "HUMAN_ACK",
+      code: "WINDOW_EXPIRED_INCOMPLETE",
+    });
+    store.save(snapshot);
+    return {
+      result: "INCOMPLETE",
+      terminal_status: "ABORTED",
+      final_result: "FAIL",
+      failure_reason: "WINDOW_EXPIRED_INCOMPLETE",
+      sends: false,
+    };
+  } finally {
+    store.close();
+  }
 }
 async function prepareRunner(runId, { root, env, now, request, command }) {
   const PLAN = assertRunId(runId);
@@ -298,6 +398,8 @@ export async function runOperatorAction(
     const PLAN = assertRunId(runId);
     if (PLAN.send_approved === false && command !== "resume")
       FAIL("LIVE_APPROVAL_REQUIRED");
+    if (command === "close-incomplete")
+      return await closeIncompleteRun({ runId, root, now, io });
     if (env.ONCALL_EMAIL_PROVIDER !== "resend")
       FAIL("RESEND_PROVIDER_REQUIRED");
     active = await prepareRunner(runId, { root, env, now, request, command });

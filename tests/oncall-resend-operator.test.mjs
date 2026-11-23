@@ -36,8 +36,12 @@ function fixture(t, send = "true") {
   let at = PLAN.window_start;
   const requests = [];
   const answers = [];
+  const questions = [];
   const io = {
-    question: async () => answers.shift() ?? "",
+    question: async (label) => {
+      questions.push(label);
+      return answers.shift() ?? "";
+    },
     close() {},
   };
   const options = {
@@ -56,6 +60,7 @@ function fixture(t, send = "true") {
     options,
     requests,
     answers,
+    questions,
     set(ms) {
       at = new Date(Date.parse(PLAN.window_start) + ms).toISOString();
     },
@@ -153,6 +158,146 @@ test("operator primary ACK, resolve, and finalization reuse persisted runner sta
     f.requests[1].headers["X-Meterwerk-Correlation"],
     PLAN.correlation_key,
   );
+  assert.ok(
+    f.questions.some((label) =>
+      label.includes("Empfangszeitpunkt der Trigger-Mail UTC (ISO 8601"),
+    ),
+  );
+  assert.ok(
+    f.questions.some((label) =>
+      label.includes("Human-ACK-Zeitpunkt UTC (ISO 8601"),
+    ),
+  );
+  assert.ok(
+    f.questions.some((label) =>
+      label.includes(
+        "Evidence-Referenz des Human ACK (z. B. phone:mahsa:20261123T144300)",
+      ),
+    ),
+  );
+});
+
+test("expired incomplete drill closes without sending and remains unmistakably failed", async (t) => {
+  const f = fixture(t);
+  await runOperatorAction("trigger", PLAN.drill_id, f.options);
+  f.set(300_001);
+  f.ack("primary-recipient");
+  await assert.rejects(
+    runOperatorAction("ack-primary", PLAN.drill_id, f.options),
+    /HUMAN_ACK_LATE/,
+  );
+  assertActiveWithoutAck(f);
+  f.set(Date.parse(PLAN.window_end) - Date.parse(PLAN.window_start) + 1);
+  f.answers.push("ja");
+  assert.deepEqual(
+    await runOperatorAction("close-incomplete", PLAN.drill_id, f.options),
+    {
+      result: "INCOMPLETE",
+      terminal_status: "ABORTED",
+      final_result: "FAIL",
+      failure_reason: "WINDOW_EXPIRED_INCOMPLETE",
+      sends: false,
+    },
+  );
+  const state = snapshot(f);
+  assert.equal(state.current_phase, "HUMAN_ACK");
+  assert.equal(state.terminal_status, "ABORTED");
+  assert.equal(state.evidence_status, "FAIL");
+  assert.equal(state.evidence.result, "FAIL");
+  assert.equal(
+    state.evidence.operatorClose.primaryDeliveryObservedManually,
+    true,
+  );
+  assert.equal(state.evidence.operatorClose.triggerProviderAccepted, true);
+  assert.equal(state.evidence.operatorClose.validPrimaryAckPersisted, false);
+  assert.equal(state.evidence.operatorClose.escalationPerformed, false);
+  assert.equal(state.evidence.operatorClose.backupAckPersisted, false);
+  assert.equal(state.evidence.operatorClose.resolvePersisted, false);
+  assert.equal(state.evidence.operatorClose.noSendAfterWindowClose, true);
+  assert.equal(state.evidence.operatorClose.drillSuccessEvidence, false);
+  assert.equal(
+    state.evidence.humanEvents.some((event) => event.event === "ACK"),
+    false,
+  );
+  assert.equal(f.requests.length, 1);
+  const audit = readFileSync(
+    join(f.options.root, PLAN.drill_id, "audit.jsonl"),
+    "utf8",
+  );
+  assert.match(audit, /"type":"DRILL_INCOMPLETE_CLOSED"/);
+  assert.match(audit, /"reason":"WINDOW_EXPIRED_NO_VALID_ACK"/);
+});
+
+test("incomplete close is blocked inside window, after completion, on repeat, and for later actions", async (t) => {
+  const f = fixture(t);
+  await runOperatorAction("trigger", PLAN.drill_id, f.options);
+  f.answers.push("ja");
+  await assert.rejects(
+    runOperatorAction("close-incomplete", PLAN.drill_id, f.options),
+    /DRILL_WINDOW_ACTIVE/,
+  );
+  f.answers.length = 0;
+  f.set(60_000);
+  f.ack("primary-recipient");
+  await runOperatorAction("ack-primary", PLAN.drill_id, f.options);
+  await runOperatorAction("resolve", PLAN.drill_id, f.options);
+  await runOperatorAction("finalize", PLAN.drill_id, f.options);
+  f.set(Date.parse(PLAN.window_end) - Date.parse(PLAN.window_start) + 1);
+  await assert.rejects(
+    runOperatorAction("close-incomplete", PLAN.drill_id, f.options),
+    /RUN_TERMINAL/,
+  );
+  assert.equal(f.requests.length, 2);
+});
+
+test("closed incomplete run rejects repeated close and all sending or resolution actions", async (t) => {
+  const f = fixture(t);
+  await runOperatorAction("trigger", PLAN.drill_id, f.options);
+  f.set(Date.parse(PLAN.window_end) - Date.parse(PLAN.window_start) + 1);
+  f.answers.push("ja");
+  await runOperatorAction("close-incomplete", PLAN.drill_id, f.options);
+  for (const command of [
+    "close-incomplete",
+    "trigger",
+    "escalate",
+    "resolve",
+  ]) {
+    await assert.rejects(
+      runOperatorAction(command, PLAN.drill_id, f.options),
+      /RUN_TERMINAL/,
+    );
+  }
+  assert.equal(f.requests.length, 1);
+});
+
+test("incomplete close requires explicit operator confirmation without changing state", async (t) => {
+  const f = fixture(t);
+  await runOperatorAction("trigger", PLAN.drill_id, f.options);
+  f.set(Date.parse(PLAN.window_end) - Date.parse(PLAN.window_start) + 1);
+  const before = snapshot(f);
+  f.answers.push("nein");
+  await assert.rejects(
+    runOperatorAction("close-incomplete", PLAN.drill_id, f.options),
+    /OPERATOR_CONFIRMATION_REQUIRED/,
+  );
+  assert.deepEqual(snapshot(f), before);
+  assert.equal(f.requests.length, 1);
+});
+
+test("incomplete close stays fail closed on state tampering", async (t) => {
+  const f = fixture(t);
+  await runOperatorAction("trigger", PLAN.drill_id, f.options);
+  const dir = join(f.options.root, PLAN.drill_id, "checkpoints");
+  const path = join(dir, readdirSync(dir).sort().at(-1));
+  const original = readFileSync(path, "utf8");
+  writeFileSync(path, original.replace("HUMAN_ACK", "RESOLVE"));
+  f.set(Date.parse(PLAN.window_end) - Date.parse(PLAN.window_start) + 1);
+  f.answers.push("ja");
+  await assert.rejects(
+    runOperatorAction("close-incomplete", PLAN.drill_id, f.options),
+    /STATE_/,
+  );
+  assert.equal(f.requests.length, 1);
 });
 
 test("operator escalation then backup ACK resolves and finalizes the same run", async (t) => {

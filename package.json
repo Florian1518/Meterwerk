@@ -91,6 +91,7 @@
     "drill:oncall:operator:ack-backup": "node scripts/oncall-resend-operator-cli.mjs ack-backup",
     "drill:oncall:operator:resolve": "node scripts/oncall-resend-operator-cli.mjs resolve",
     "drill:oncall:operator:finalize": "node scripts/oncall-resend-operator-cli.mjs finalize",
+    "drill:oncall:operator:close-incomplete": "node scripts/oncall-resend-operator-cli.mjs close-incomplete",
     "drill:email:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-email-provider.test.mjs tests/oncall-drill.test.mjs tests/oncall-drill-resume.test.mjs",
     "drill:oncall:email:preflight": "node scripts/oncall-email-preflight.mjs",
     "drill:smtp:validate": "node --import ./scripts/oncall-network-guard.mjs --test tests/oncall-smtp.test.mjs tests/oncall-smtp-verify.test.mjs",

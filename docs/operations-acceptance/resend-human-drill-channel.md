@@ -139,3 +139,41 @@ unveraenderten Netzwerk-Guard auf 127.0.0.1 festgelegt. Die separate
 gesperrt; kein Demo-Seed wurde ausgefuehrt. Alle 21 vorhandenen Dateien des realen
 Runs wurden per SHA-256 vor/nach der Arbeit unveraendert bestaetigt. Versiegelte
 Checkpoints und Transport-Evidence sind vom Formatter ausgeschlossen.
+
+## Run 3: Fensterablauf ohne gueltigen ACK
+
+Run `resend-20261123-bfc8412a-73a2-4447-bd8d-f0a06efb1f7c` (Correlation
+`drill:6adc15db-3b43-4c0e-a755-d97e92476216`) hatte einen von Resend
+angenommenen Trigger; der Primary-Empfang wurde vom Operator manuell beobachtet.
+Der ACK-Eingabeschritt persistierte keinen gueltigen ACK, und nach Ablauf des
+genehmigten Fensters blockierte `escalate` korrekt mit `OUTSIDE_DRILL_WINDOW`.
+Der Run blieb deshalb aktiv, obwohl keine weitere Sendung mehr zulaessig war.
+
+`pnpm drill:oncall:operator:close-incomplete -- <run-id>` ist der separate,
+nicht-sendende Abschlussweg fuer diesen begrenzten Zustand. Er verlangt ein
+abgelaufenes genehmigtes Fenster, einen konsistenten aktiven Run in
+`HUMAN_ACK / IDLE`, einen angenommenen Trigger, keinen persistierten ACK, keine
+Eskalation, keinen Resolve und eine ausdrueckliche Operator-Bestaetigung des
+manuell beobachteten Primary-Empfangs. Er sendet keine Nachricht, wiederholt
+keine Aktion und erzeugt weder ACK noch Resolve. Erfolg fuehrt mit bestehender
+Semantik zu `ABORTED / FAIL` und `WINDOW_EXPIRED_INCOMPLETE`, niemals zu PASS.
+
+Der neue unveraenderliche Checkpoint und Audit-Eintrag halten Trigger-Annahme,
+manuell bestaetigten Primary-Empfang, fehlenden ACK, fehlende Eskalation,
+fehlenden Backup ACK und Resolve, Fensterablauf, Abschlussgrund sowie den
+Ausschluss weiterer Sendungen und eines erfolgreichen Drill-Nachweises fest.
+Die historischen Runs bleiben unveraendert; jeder sendende Operator-Befehl bleibt nach
+Fensterende bzw. nach dem Abschluss gesperrt. Tampering und inkonsistente
+Evidence blockieren auch den Close-Befehl fail closed.
+
+Die ACK-Eingabe benennt Empfangszeitpunkt der Trigger-Mail und Human-ACK-Zeitpunkt
+getrennt, mit UTC-/ISO-8601-Beispielen. Die Evidence-Referenz hat ein eigenes,
+eindeutiges Feld; Operatoren sollen keine Referenz als Zeitstempel eingeben.
+
+Der Close-Pfad wurde am 23.11.2026 nach expliziter Operator-Bestaetigung auf
+Run 3 ausgefuehrt. Der Run steht jetzt `HUMAN_ACK / IDLE / ABORTED`, Ergebnis
+`FAIL`, Fehlergrund `WINDOW_EXPIRED_INCOMPLETE`; er ist kein erfolgreicher
+Drill-Nachweis. Es wurde ein neuer Checkpoint angelegt und der
+`DRILL_INCOMPLETE_CLOSED`-Audit-Eintrag append-only angehaengt. Alle 20 zuvor
+vorhandenen Dateien ausser dem Audit blieben SHA-256-identisch; der bisherige
+Audit-Prefix stimmt mit dem Hash im vorherigen Checkpoint ueberein.

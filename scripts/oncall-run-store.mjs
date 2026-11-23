@@ -284,6 +284,45 @@ export function validateRunState(input) {
     (s.phase_status === "SUCCEEDED") !== (s.phase_result_at_utc !== null)
   )
     fail("STATE_PHASES_INVALID");
+  if (s.failure_reason === "WINDOW_EXPIRED_INCOMPLETE") {
+    const close = e.operatorClose;
+    if (
+      s.terminal_status !== "ABORTED" ||
+      s.current_phase !== "HUMAN_ACK" ||
+      s.phase_status !== "IDLE" ||
+      e.executionStatus !== "ABORTED" ||
+      e.result !== "FAIL" ||
+      !close ||
+      close.reason !== "WINDOW_EXPIRED_NO_VALID_ACK" ||
+      !utc.safeParse(close.closedAtUtc).success ||
+      Date.parse(close.closedAtUtc) <
+        Date.parse(s.live_approval?.window_end ?? "") ||
+      close.triggerProviderAccepted !== true ||
+      close.primaryDeliveryObservedManually !== true ||
+      close.validPrimaryAckPersisted !== false ||
+      close.escalationPerformed !== false ||
+      close.backupAckPersisted !== false ||
+      close.resolvePersisted !== false ||
+      close.windowExpired !== true ||
+      close.noSendAfterWindowClose !== true ||
+      close.drillSuccessEvidence !== false ||
+      close.confirmationSource !== "operator-confirmation" ||
+      e.errors.at(-1)?.phase !== "HUMAN_ACK" ||
+      e.errors.at(-1)?.code !== "WINDOW_EXPIRED_INCOMPLETE" ||
+      e.dispatchEvents.length !== 1 ||
+      e.dispatchEvents[0]?.action !== "TRIGGER" ||
+      e.dispatchEvents[0]?.outcome !== "ACCEPTED" ||
+      (e.email?.transportEvents ?? []).some((event) =>
+        ["escalation", "resolve"].includes(event.classification),
+      ) ||
+      e.humanEvents.some((event) => event.event === "ACK") ||
+      e.dispatchEvents.some((event) => event.action === "RESOLVE") ||
+      e.receiptEvents.some((event) => event.action === "RESOLVE")
+    )
+      fail("STATE_EVIDENCE_INVALID");
+  } else if (e.operatorClose !== undefined) {
+    fail("STATE_EVIDENCE_INVALID");
+  }
   const effective = n + (s.phase_status === "SUCCEEDED" ? 1 : 0);
   if (
     e.dispatchEvents.some(
@@ -630,10 +669,38 @@ export class RunStore {
         (r) =>
           r.runId !== state.run_id ||
           r.correlationId !== state.correlation_key ||
-          r.type === "DRILL_FAILED",
+          r.type === "DRILL_FAILED" ||
+          r.type === "DRILL_INCOMPLETE_CLOSED",
       )
     )
       fail("STATE_AUDIT_INVALID");
+    let closeRecords;
+    try {
+      closeRecords = bytes
+        .toString()
+        .split("\n")
+        .filter(Boolean)
+        .map(JSON.parse)
+        .filter((event) => event.type === "DRILL_INCOMPLETE_CLOSED");
+    } catch {
+      fail("STATE_AUDIT_INVALID");
+    }
+    if (state.failure_reason === "WINDOW_EXPIRED_INCOMPLETE") {
+      const close = state.evidence.operatorClose;
+      const record = closeRecords[0];
+      if (
+        closeRecords.length !== 1 ||
+        record.runId !== state.run_id ||
+        record.correlationId !== state.correlation_key ||
+        record.reason !== close.reason ||
+        record.closedAtUtc !== close.closedAtUtc ||
+        record.primaryDeliveryObservedManually !== true ||
+        record.noSendAfterWindowClose !== true
+      )
+        fail("STATE_AUDIT_INVALID");
+    } else if (closeRecords.length) {
+      fail("STATE_AUDIT_INVALID");
+    }
     if (
       tail.some(
         (r) =>
