@@ -273,3 +273,5 @@ liegt getrennt unter `.local/oncall-drill/`. Status und Resume sind moeglich;
 Ausfuehrung und Versand bleiben gesperrt. Die 21 alten realen Evidence-Dateien
 bleiben unveraendert und werden gemaess Evidence-Policy nicht neu committed;
 ein bereinigtes Hash-Verzeichnis und der operative Befund sind versioniert.
+
+Run 4 des Resend-Human-On-Call-Drills (24.11.2026, 09:30?10:30 Europe/Berlin): [Vorbereitung, lokale Startschritte und Grenzen](docs/operations-acceptance/run4-preparation/README.md). Versand bleibt deaktiviert.

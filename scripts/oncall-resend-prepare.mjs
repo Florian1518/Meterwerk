@@ -10,12 +10,15 @@ import {
   RESEND_PREPARED_DRILLS,
   RESEND_THIRD_DRILL,
   RESEND_THIRD_PREPARATION_APPROVAL,
+  RESEND_FOURTH_DRILL,
+  RESEND_FOURTH_PREPARATION_APPROVAL,
 } from "./oncall-resend-prepared-drill.mjs";
 import { appendAudit } from "./wal-watchdog.mjs";
 
 const preparationByRun = new Map([
   [RESEND_PREPARED_DRILL.drill_id, RESEND_PREPARATION_APPROVAL],
   [RESEND_THIRD_DRILL.drill_id, RESEND_THIRD_PREPARATION_APPROVAL],
+  [RESEND_FOURTH_DRILL.drill_id, RESEND_FOURTH_PREPARATION_APPROVAL],
 ]);
 
 // No credentials, no send capability, no approval or window synthesis.
@@ -139,7 +142,7 @@ if (
 ) {
   try {
     if (process.argv.includes("--bind-approved-window")) {
-      const state = bindApprovedWindow({ runId: RESEND_THIRD_DRILL.drill_id });
+      const state = bindApprovedWindow({ runId: RESEND_FOURTH_DRILL.drill_id });
       console.log(
         JSON.stringify(
           {
@@ -159,7 +162,7 @@ if (
       );
       console.log("NO EXTERNAL REQUEST\nNO EMAIL SENT");
     } else {
-      const state = prepareResendRun({ runId: RESEND_THIRD_DRILL.drill_id });
+      const state = prepareResendRun({ runId: RESEND_FOURTH_DRILL.drill_id });
       console.log(
         JSON.stringify(
           {

@@ -605,3 +605,7 @@ Die Operator-Auswahl bindet genau den historischen und den neuen Plan, mit
 getrennten Standard-Store-Pfaden. Rohbelege werden nicht neu versioniert;
 Aufbewahrung und bereinigte Ableitungen folgen der bestehenden Evidence-Policy.
 Details: [Retry-Vorbereitung](operations-acceptance/RESEND-RETRY-PREPARATION.md).
+
+### Resend Run 4: isolierte Vorbereitung
+
+Run 4 registriert ein neues Run-/Correlation-Paar mit exakt gebundenem Zeitfenster. Die bestehende RunStore-, Audit-, Timeout- und ACK-Semantik bleibt unver?ndert. Reale Evidence liegt getrennt in einem neuen lokalen Run-Verzeichnis; Tests erzeugen eigene tempor?re Fixtures mit Request-Mocks. [Vorbereitung und Nachweise](operations-acceptance/run4-preparation/README.md).

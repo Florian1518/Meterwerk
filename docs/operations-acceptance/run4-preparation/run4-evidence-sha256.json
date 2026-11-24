@@ -1,0 +1,9 @@
+{
+  "root": ".local/oncall-drill/resend-20261124-ca1c9e93-ca20-471b-ab15-8712be6560d0",
+  "files": {
+    "audit.jsonl": "9aa8f6faae79e0f3828a13dd320fdd6cfcc05a77ab4a482979d849e87433f437",
+    "checkpoints/00000001.json": "8ac345f8caab4641333c2867477dc9e9dc7e3717e68822e6e83491ae8afcc1d2",
+    "checkpoints/00000002.json": "e883e5fe523471aa1d4b99ffe1dd18949f1dae65776f71db0f009e7a3c1477c3",
+    "checkpoints/00000003.json": "208aa0891c028ffb075951a5e7a6a790d6afc91aa0aa4b6c412179260882e492"
+  }
+}

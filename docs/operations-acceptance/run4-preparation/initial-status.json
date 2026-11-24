@@ -1,0 +1,22 @@
+{
+  "run_id": "resend-20261124-ca1c9e93-ca20-471b-ab15-8712be6560d0",
+  "drill_id": "resend-20261124-ca1c9e93-ca20-471b-ab15-8712be6560d0",
+  "correlation_id": "drill:debfd782-8fc7-4777-8ecf-d043c79e11b1",
+  "provider": "resend",
+  "phase": "PRECHECK",
+  "phase_status": "IDLE",
+  "terminal_status": "ACTIVE",
+  "preparation_status": "APPROVED",
+  "send_approved": true,
+  "window_confirmed": true,
+  "window_start_utc": "2026-11-24T08:30:00.000Z",
+  "window_end_utc": "2026-11-24T09:30:00.000Z",
+  "oncall_email_send": "false",
+  "trigger_provider_accepted": "no",
+  "primary_ack": "no",
+  "escalation_provider_accepted": "no",
+  "backup_ack": "no",
+  "resolve_provider_accepted": "no",
+  "evidence_finalized": "no",
+  "final_result": "NOT_EXECUTED"
+}

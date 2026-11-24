@@ -18,6 +18,8 @@ import {
   RESEND_PREPARED_DRILLS,
   RESEND_THIRD_DRILL,
   RESEND_THIRD_PREPARATION_APPROVAL,
+  RESEND_FOURTH_DRILL,
+  RESEND_FOURTH_PREPARATION_APPROVAL,
 } from "./oncall-resend-prepared-drill.mjs";
 
 const rootForRun = (runId) =>
@@ -83,6 +85,7 @@ function checkStateBinding(state) {
   const preparationPlans = new Map([
     [RESEND_PREPARED_DRILL.drill_id, RESEND_PREPARATION_APPROVAL],
     [RESEND_THIRD_DRILL.drill_id, RESEND_THIRD_PREPARATION_APPROVAL],
+    [RESEND_FOURTH_DRILL.drill_id, RESEND_FOURTH_PREPARATION_APPROVAL],
   ]);
   const PLAN =
     state.live_approval?.send_approved === false

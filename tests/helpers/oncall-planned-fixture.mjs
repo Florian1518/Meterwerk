@@ -11,7 +11,8 @@ import {
 import { RESEND_PLANNED_DRILL as plan } from "../../scripts/oncall-resend-planned-drill.mjs";
 
 // Fresh synthetic state only. Never copy or mutate operational run evidence.
-export function plannedFixture(t, env) {
+export function plannedFixture(t, env, selectedPlan = plan) {
+  const plan = selectedPlan;
   const root = mkdtempSync(join(tmpdir(), "synthetic-operator-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const store = new RunStore(root, plan.drill_id, { create: true });

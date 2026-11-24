@@ -51,7 +51,35 @@ export const RESEND_THIRD_PREPARATION_APPROVAL = Object.freeze({
   window_confirmed: false,
 });
 
+// Fourth run: a fresh run/correlation pair and the newly approved window.
+export const RESEND_FOURTH_DRILL = Object.freeze({
+  drill_id: "resend-20261124-ca1c9e93-ca20-471b-ab15-8712be6560d0",
+  correlation_key: "drill:debfd782-8fc7-4777-8ecf-d043c79e11b1",
+  provider: "resend",
+  from: "alerts@alerts.meterwerk.store",
+  primary: "mahsa.serajian02@gmail.com",
+  backup: "mahsa.serajian@fesch-elektrotechnik.de",
+  window_start: "2026-11-24T08:30:00.000Z",
+  window_end: "2026-11-24T09:30:00.000Z",
+  timezone: "Europe/Berlin",
+  ack_deadline_ms: 300000,
+  approval_reference: "user-approved-window-20261124-0930-1030",
+  preparation_reference: "preparation-only-fourth-run-20261124-0930",
+  send_approved: true,
+  window_confirmed: true,
+});
+
+export const RESEND_FOURTH_PREPARATION_APPROVAL = Object.freeze({
+  ...RESEND_FOURTH_DRILL,
+  window_start: null,
+  window_end: null,
+  approval_reference: RESEND_FOURTH_DRILL.preparation_reference,
+  send_approved: false,
+  window_confirmed: false,
+});
+
 export const RESEND_PREPARED_DRILLS = Object.freeze([
   RESEND_PREPARED_DRILL,
   RESEND_THIRD_DRILL,
+  RESEND_FOURTH_DRILL,
 ]);
