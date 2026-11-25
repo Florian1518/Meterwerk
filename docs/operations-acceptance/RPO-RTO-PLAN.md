@@ -197,3 +197,5 @@ und Geschäftsablauf und zeichnet jedes Gate separat ab. Ein einzelner
 repräsentativer Non-Production-Lauf belegt nur seinen genehmigten Scope, keine
 Dauerverfügbarkeit oder Production-/Vertrags-SLA. Fehlende Wiederholungs- und
 Langzeitabdeckung ist im Ergebnis sichtbar zu lassen.
+
+Reale Staging-Recovery-Vorbereitung: [Execution Package](RECOVERY-EXECUTION-PACKAGE.md), v2-Preflight und leerer Run-State. Preparation READY; Execution BLOCKED; keine reale RPO-/RTO-Messung.

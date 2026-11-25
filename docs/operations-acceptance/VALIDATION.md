@@ -1,3 +1,30 @@
+# Recovery Execution Package – lokale Validierung 25.11.2026 UTC
+
+Ausgangsbasis f07c315eca9334875a4ac60a1f594b3dfa446fd4; bestehender Phase-3-Worktree
+und Branch. Preparation READY, Execution BLOCKED. IAM bleibt BLOCKED – awaiting
+real IONOS ContractUserId; RPO/RTO PENDING und Hardware unverändert separat.
+
+- Recovery-Testkette: 107 Node-Tests (davon 70 Package-/Preflight-/Schema-/Mess-/CLI-Tests) und 17 Vitest-Regressionen bestanden.
+- Geprüft: alle fehlenden Startgates, Production-/Admin-/Default-Credential-/Target-Kollisionen, planhashgebundene Freigaben, Fenster/Principal-Laufzeit, keine Startfreigabe für RUNNING/ABORTED/COMPLETED, fehlende/fehlgeschlagene Cleanup-/Widerrufs-/Retention-Evidence, UTC/Reihenfolge/Clock-Uncertainty, RPO-/RTO-Berechnung und zeitliche Phasenbindung. Kein realer Resume-Executor vorhanden; begonnene Runs bleiben für erneuten Start gesperrt.
+- CLI-Integration: rein lesender Preflight mit Netzwerk-Guard; vorbereiteter Run-State BLOCKED, fehlende Datei/unerlaubter Execute-Modus BLOCKED. Unvollständige Abschluss-Evidence ebenfalls BLOCKED/NOT_ASSESSED.
+- Breite Suite: 566 Tests in 55 Dateien bestanden; temporäre lokale Testdatenbanken, ein Worker, vorhandener Loopback-Guard außerhalb der Windows-Sandbox. Keine Datenbank-Wiederherstellung.
+- Separate pnpm test:integration-Kette versucht: BLOCKED an der Demo-Datenbank-Schutzprüfung (SEED_DEMO=false). Keine freigegebene Demo-Datenbank eingerichtet, kein Demo-Seed oder Restore ausgeführt.
+- Prisma-Generierung, TypeScript, ESLint und Build bestanden (Exitcode 0). Generierung/Build mit Offline-URL 127.0.0.1:1 und deaktivierter Telemetrie; keine entfernte DB.
+- Syntaxprüfung aller neuen/geänderten Scripts, Prettier, Whitespace, Dokumentationslinks (130 Markdown-Dateien), Dokumentationsvalidierung (13 Guides), Phase-3-Konsistenz (16 historische Snapshot-Hashes) und Secret-Scan (0 Review-Findings) bestanden.
+- 217 bestehende originale Run-/Evidence-Dateien per SHA-256 unverändert. Vorbestehende uncommittete Run-1-Artefakte bleiben außerhalb dieses Commits.
+
+Testfixtures existieren nur synthetisch im Testspeicher. Der versionierte reale
+Vorbereitungszustand enthält keine erfundenen IDs, Approvals oder Messungen.
+Private Providerbefehle, Zielkonfiguration und reale Infrastruktur-/Freigabeangaben
+bleiben externe Inputs. Ein lokaler READY-Status authentifiziert diese nicht;
+der unabhängige Reviewer muss die Originalbelege prüfen.
+
+**NO EXTERNAL REQUEST. NO RECOVERY EXECUTED.** Kein Deployment, Push,
+Production-/Staging-Eingriff oder E-Mail-Versand. Netzwerk-Guard aktiv;
+ONCALL_EMAIL_SEND=false bei den Tests.
+
+---
+
 # Konsolidierung nach realem Run 4 – 25.11.2026 UTC
 
 Dokumentationsänderung auf Basis 23d2011 im bestehenden Worktree und Branch

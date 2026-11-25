@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 2,
+  "recordKind": "STAGING_RECOVERY_EXECUTION_PACKAGE",
+  "executionStatus": "NOT_EXECUTED",
+  "result": "BLOCKED",
+  "plan": {
+    "runId": null,
+    "environment": "staging-recovery",
+    "dataScope": "non-production-synthetic-data",
+    "candidateSha": null,
+    "planRevisionSha": null,
+    "source": {
+      "mode": null,
+      "environment": "staging",
+      "providerRef": null,
+      "accountRef": null,
+      "regionRef": null,
+      "resourceRef": null,
+      "versionRef": null,
+      "manifest": {
+        "ref": null,
+        "sha256": null
+      },
+      "archiveSha256": null,
+      "sizeBytes": null,
+      "backupAtUtc": null,
+      "selectedRecoveryPointAtUtc": null,
+      "expectedDataStateRef": null,
+      "commitJournalRef": null,
+      "clientAckJournalRef": null,
+      "encryptionKeyRef": null,
+      "verificationEvidence": {
+        "ref": null,
+        "sha256": null
+      },
+      "verifiedAtUtc": null,
+      "integrityVerified": null,
+      "encrypted": null,
+      "customerDataAbsent": null,
+      "walCoverageEvidence": null
+    },
+    "target": {
+      "targetRef": null,
+      "hostRef": null,
+      "accountRef": null,
+      "regionRef": null,
+      "projectName": null,
+      "databaseName": null,
+      "databaseHostRef": null,
+      "attachmentTargetRef": null,
+      "mqttTargetRef": null,
+      "networkRef": null,
+      "activeStagingTargetRef": null,
+      "productionTargetRef": null,
+      "environment": "staging-recovery",
+      "isolated": null,
+      "dedicatedHost": null,
+      "emptyDatabaseConfirmed": null,
+      "trafficClosed": null,
+      "productionAccessDenied": null,
+      "activeStagingAccessDenied": null,
+      "outboundNotificationsDenied": null,
+      "inventoryEvidence": {
+        "ref": null,
+        "sha256": null
+      },
+      "isolationEvidence": {
+        "ref": null,
+        "sha256": null
+      },
+      "configuration": {
+        "ref": null,
+        "sha256": null
+      },
+      "configurationReviewRef": null,
+      "images": {
+        "db": null,
+        "web": null,
+        "worker": null,
+        "migration": null,
+        "mqtt": null
+      }
+    },
+    "principal": {
+      "principalRef": null,
+      "contractUserId": null,
+      "authorizationRef": null,
+      "startsAtUtc": null,
+      "expiresAtUtc": null,
+      "temporary": null,
+      "admin": null,
+      "productionAccess": null,
+      "defaultCredentials": null,
+      "auditEnabled": null,
+      "sourceResourceRef": null,
+      "targetResourceRef": null,
+      "permissions": [],
+      "providerPermissionMapping": {
+        "ref": null,
+        "sha256": null
+      },
+      "leastPrivilegeEvidence": {
+        "ref": null,
+        "sha256": null
+      },
+      "auditDestinationRef": null,
+      "revocationProcedureRef": null
+    },
+    "operation": {
+      "changeOwnerRef": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "observerRef": null,
+      "windowStartAtUtc": null,
+      "windowEndAtUtc": null,
+      "rollbackProcedure": {
+        "ref": null,
+        "sha256": null
+      },
+      "abortProcedure": {
+        "ref": null,
+        "sha256": null
+      },
+      "cleanupProcedure": {
+        "ref": null,
+        "sha256": null
+      },
+      "cleanupInventoryRef": null,
+      "evidenceStoreRef": null,
+      "accessPolicyRef": null,
+      "retentionDays": null,
+      "commands": {
+        "PREFLIGHT": {
+          "ref": null,
+          "sha256": null
+        },
+        "SOURCE_VALIDATION": {
+          "ref": null,
+          "sha256": null
+        },
+        "TARGET_VALIDATION": {
+          "ref": null,
+          "sha256": null
+        },
+        "RESTORE_START": {
+          "ref": null,
+          "sha256": null
+        },
+        "RESTORE_COMPLETION": {
+          "ref": null,
+          "sha256": null
+        },
+        "SCHEMA_MIGRATION": {
+          "ref": null,
+          "sha256": null
+        },
+        "APPLICATION_CONNECTIVITY": {
+          "ref": null,
+          "sha256": null
+        },
+        "INTEGRITY_VALIDATION": {
+          "ref": null,
+          "sha256": null
+        },
+        "BUSINESS_VALIDATION": {
+          "ref": null,
+          "sha256": null
+        },
+        "CLEANUP": {
+          "ref": null,
+          "sha256": null
+        }
+      },
+      "businessChecks": {
+        "ref": null,
+        "sha256": null
+      },
+      "integrityQueries": {
+        "ref": null,
+        "sha256": null
+      },
+      "measurementProcedure": {
+        "ref": null,
+        "sha256": null
+      },
+      "rtoStart": "incident-declared",
+      "rtoEnd": "business-restored-after-stability",
+      "rpoTargetSeconds": 300,
+      "rtoTargetSeconds": 14400,
+      "stabilitySeconds": null,
+      "maximumClockUncertaintyMs": null,
+      "provisioningScope": null,
+      "clockEvidence": {
+        "ref": null,
+        "sha256": null
+      },
+      "loadProfile": {
+        "ref": null,
+        "sha256": null
+      }
+    }
+  },
+  "approvals": {
+    "source": {
+      "ref": null,
+      "approvedByRef": null,
+      "approvedAtUtc": null,
+      "planSha256": null
+    },
+    "target": {
+      "ref": null,
+      "approvedByRef": null,
+      "approvedAtUtc": null,
+      "planSha256": null
+    },
+    "principal": {
+      "ref": null,
+      "approvedByRef": null,
+      "approvedAtUtc": null,
+      "planSha256": null
+    },
+    "change": {
+      "ref": null,
+      "approvedByRef": null,
+      "approvedAtUtc": null,
+      "planSha256": null
+    },
+    "cleanup": {
+      "ref": null,
+      "approvedByRef": null,
+      "approvedAtUtc": null,
+      "planSha256": null
+    },
+    "reviewer": {
+      "ref": null,
+      "approvedByRef": null,
+      "approvedAtUtc": null,
+      "planSha256": null
+    }
+  },
+  "phases": {
+    "PREFLIGHT": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "SOURCE_VALIDATION": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "TARGET_VALIDATION": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "RESTORE_START": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "RESTORE_COMPLETION": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "SCHEMA_MIGRATION": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "APPLICATION_CONNECTIVITY": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "INTEGRITY_VALIDATION": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "BUSINESS_VALIDATION": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    },
+    "CLEANUP": {
+      "status": "NOT_RUN",
+      "startedAtUtc": null,
+      "endedAtUtc": null,
+      "operatorRef": null,
+      "reviewerRef": null,
+      "sourceRef": null,
+      "targetRef": null,
+      "command": null,
+      "exitCode": null,
+      "logs": [],
+      "providerEvidence": [],
+      "reviewRef": null,
+      "reviewedAtUtc": null
+    }
+  },
+  "measurements": null,
+  "cleanup": null
+}

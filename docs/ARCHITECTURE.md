@@ -609,3 +609,7 @@ Details: [Retry-Vorbereitung](operations-acceptance/RESEND-RETRY-PREPARATION.md)
 ### Resend Run 4: isolierte Vorbereitung
 
 Run 4 registriert ein neues Run-/Correlation-Paar mit exakt gebundenem Zeitfenster. Die bestehende RunStore-, Audit-, Timeout- und ACK-Semantik bleibt unver?ndert. Reale Evidence liegt getrennt in einem neuen lokalen Run-Verzeichnis; Tests erzeugen eigene tempor?re Fixtures mit Request-Mocks. [Vorbereitung und Nachweise](operations-acceptance/run4-preparation/README.md).
+
+## Operative Recovery-Vorbereitung (25.11.2026)
+
+Das [Recovery Execution Package](operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md) trennt reine lokale Plan-/Evidence-Validierung von späterer manueller Provider-/PostgreSQL-Ausführung. scripts/recovery-execution-package.mjs validiert strikt v2, bindet Approvals an den kanonischen Planhash und berechnet nur beleggebundene Zeitdifferenzen. Der Preflight startet keine Subprozesse, liest keine Umgebung und hat keinen Netzwerk-/Schreibpfad. Die Laufzeit-Anwendung, Datenbankmodelle und fachlichen src/server-Zugriffe bleiben unverändert. Bestehende lokale Restore-Guards werden nicht für Remote-Ziele aufgeweicht. Ein begonnenes/abgebrochenes Paket ist nicht startfähig; neue Zielressource und Freigaben statt automatischem Resume. READY ist lokale Attestierung, keine Provider-Verifikation oder Acceptance.

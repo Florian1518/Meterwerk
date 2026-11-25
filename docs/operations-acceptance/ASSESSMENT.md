@@ -108,3 +108,7 @@ Drill sind keine Voraussetzung für die hier begrenzte Non-Production-Abnahme.
 P1/P2 konkretisieren, P3 freigeben, P4 ausführen und P5/P6 am selben realen
 Lauf messen und reviewen. Danach P7 entscheiden. Human-On-Call ist für den
 Primary-Pfad PASSED. Hardware bleibt separat. Lokale Prüfungen: [VALIDATION](VALIDATION.md).
+
+## Recovery-Ausführungspaket (25.11.2026)
+
+[Execution Package](RECOVERY-EXECUTION-PACKAGE.md) und [Run-State](staging-recovery-run-state.json) konkretisieren P1–P6: strikter Offline-Preflight, planhashgebundene Freigaben, Reviewer/Fenster/Cleanup, Evidence- und Messprüfung. Alle realen IDs/Freigaben fehlen weiterhin; Statuswerte unverändert. Providerverfahren, geprüfte Zielkonfiguration und gehashte Befehlsdateien sind konkret benannte externe Operatorinputs. Kein realer Executor oder automatisches Resume wird behauptet.

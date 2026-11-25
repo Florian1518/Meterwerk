@@ -68,3 +68,5 @@
 - Checklisten: [Tenant](checklists/NEW-TENANT-CHECKLIST.md) · [Pilot](checklists/PILOT-READINESS-CHECKLIST.md) · [Release](checklists/RELEASE-CHECKLIST.md) · [Incident](checklists/INCIDENT-CHECKLIST.md) · [Backup](checklists/BACKUP-CHECKLIST.md) · [Offboarding](checklists/CUSTOMER-OFFBOARDING-CHECKLIST.md)
 
 Dokumentation gehört zur Softwareversion im selben Git-Commit. Für Betriebsentscheidungen Release/Commit-SHA notieren; Versionsnummern müssen nicht einzeln in jeder Seite dupliziert werden.
+
+Reale Staging-Recovery-Vorbereitung: [Execution Package](operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md), v2-Preflight und leerer Run-State. Preparation READY; Execution BLOCKED; keine reale RPO-/RTO-Messung.

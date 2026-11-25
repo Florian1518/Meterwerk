@@ -275,3 +275,5 @@ bleiben unveraendert und werden gemaess Evidence-Policy nicht neu committed;
 ein bereinigtes Hash-Verzeichnis und der operative Befund sind versioniert.
 
 Run 4 des Resend-Human-On-Call-Drills (24.11.2026, 09:30?10:30 Europe/Berlin): [Vorbereitung, lokale Startschritte und Grenzen](docs/operations-acceptance/run4-preparation/README.md). Versand bleibt deaktiviert.
+
+Reale Staging-Recovery-Vorbereitung: [Execution Package](docs/operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md), v2-Preflight und leerer Run-State. Preparation READY; Execution BLOCKED; keine reale RPO-/RTO-Messung.

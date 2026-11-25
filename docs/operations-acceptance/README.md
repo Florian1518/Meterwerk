@@ -58,3 +58,5 @@ Die einzige verbindliche Restpunktliste und Reihenfolge stehen in der [Gesamtbew
 In dieser Dokumentationskonsolidierung keine echte externe Provideranfrage, kein Production-Zugriff, keine Kundendaten, Hardware, IAM-/Bucket-Policy-, Credential-, ContractUserId- oder Staging-Recovery-Änderung. Die Workflow-Schedule des akzeptierten Watchdogs blieb unverändert.
 
 Die relevanten Node-Tests sind `tests/wal-offsite.test.mjs`, `tests/wal-watchdog.test.mjs` und `tests/pagerduty-events-v2.test.mjs`. Die bestehende CI führt den WAL-/Watchdog-Testumfang aus; PagerDuty-Adaptertests sind Offline-Vertragstests ohne Credential und ohne externe Anfrage.
+
+Reale Staging-Recovery-Vorbereitung: [Execution Package](RECOVERY-EXECUTION-PACKAGE.md), v2-Preflight und leerer Run-State. Preparation READY; Execution BLOCKED; keine reale RPO-/RTO-Messung.
