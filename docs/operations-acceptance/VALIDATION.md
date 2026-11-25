@@ -1,3 +1,38 @@
+# Konsolidierung nach realem Run 4 – 25.11.2026 UTC
+
+Dokumentationsänderung auf Basis 23d2011 im bestehenden Worktree und Branch
+docs/phase-3-operational-acceptance-plan. Keine Produkt-/Architekturänderung.
+
+- Phase-3-Konsistenzprüfung bestanden, einschließlich Run-4-Referenz, erhaltener negativer Findings und 16 historischer Snapshot-Hashes.
+- Dokumentationslinkprüfung: 129 Markdown-Dateien; Dokumentationsvalidierung: 13 Pflicht-Guides bestanden.
+- On-call/Resend: 115 + 81 = 196 Node-Tests bestanden, Netzwerk-Guard aktiv.
+- Recovery: 41 Node-Tests und 17 Vitest-Regressionen bestanden.
+- WAL/Watchdog/PagerDuty: 42 Offline-/Loopback-Tests bestanden.
+- Prisma-Generierung, Typecheck, ESLint und Next.js-Build bestanden; Offline-Datenbank-URL 127.0.0.1:1 nur für Generierung/Build, kein DB-Zugriff.
+- Breite Suite: 566 Tests in 55 Dateien bestanden (ein Worker, temporäres lokales Embedded Postgres, vorhandener Loopback-Guard, außerhalb der Windows-Sandbox).
+- Prettier für alle geänderten Dateien und git diff --check bestanden.
+- Secret-Scan: 0 Review-Findings.
+- Separate test:integration-Kette: BLOCKED an der Schutzprüfung für die lokale Demo-Datenbank (SEED_DEMO=false); keine Demo-Konfiguration eingerichtet, kein Seed und keine Migration.
+
+Prüfumgebungsbefunde: Der erste Recovery-/Suite-Lauf erhielt irrtümlich die
+Offline-DATABASE_URL; die zwei Guards verlangen deren Abwesenheit. Die gezielten
+Recovery-Regressionen bestanden nach Entfernen der Variable. Embedded Postgres
+scheiterte zunächst in der Windows-Sandbox an uv_os_get_passwd/ENOMEM. Der direkte
+Netzwerk-Guard verweigert auch localhost; für die breite Suite wurde daher der
+bereits vorhandene lokale run4-loopback-guard verwendet, der ausschließlich
+localhost auf 127.0.0.1 abbildet und die externe Netzwerksperre beibehält.
+
+SHA-256-Vergleich: alle 217 vor Arbeitsbeginn erfassten Dateien unter prepared-runs
+und .local/oncall-drill unverändert. Vorhandene uncommittete Run-1-Artefakte bleiben
+außerhalb des Commits; private Original-Evidence wird nicht veröffentlicht.
+Die leeren Vorlagen bleiben NOT_EXECUTED/BLOCKED. Der reale Run-4-PASS stammt aus
+der Operatorübergabe und unverändert gelesener lokaler Evidence, nicht aus Tests.
+
+**NO EXTERNAL REQUEST** / **NO EMAIL SENT**. ONCALL_EMAIL_SEND=false bei den
+Prüfungen; keine Live-CLI-Aktion, kein Deployment, Push oder Production-/Staging-Eingriff.
+
+---
+
 # Lokale Prüfung der Operational-Acceptance-Konsolidierung
 
 ## Human-On-Call-Runner: lokale Validierung 13.11.2026 UTC

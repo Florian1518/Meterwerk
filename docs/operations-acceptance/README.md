@@ -1,6 +1,6 @@
 ﻿# Operatives Abnahmepaket – Non-Production
 
-Planstand: 12.11.2026. Referenz technische Phase 3: Master `edb5a614dbe11adfa1de49ec1a42d6cf6c5f6f1c`.
+Konsolidierungsstand: 25.11.2026 UTC. Referenz technische Phase 3: Master `edb5a614dbe11adfa1de49ec1a42d6cf6c5f6f1c`.
 
 **PHASE 3 TECHNICAL ACCEPTANCE: CLOSED.** Die formale technische Abnahme bleibt geschlossen: **13 PASSED, 0 PARTIAL, 3 PENDING, 2 BLOCKED**. Dieses Paket ändert oder entwertet keine angenommene Technical-Acceptance-Evidence.
 
@@ -20,21 +20,23 @@ Operational RPO- und RTO-Testziele sind ≤300 s beziehungsweise ≤4 h. Es sind
 
 ## Statusmatrix
 
-| Bereich                                                            | Status             | Abgrenzung / nächste Voraussetzung                                                                  |
-| ------------------------------------------------------------------ | ------------------ | --------------------------------------------------------------------------------------------------- |
-| Phase 3 technische Acceptance                                      | CLOSED             | 13 PASSED / 0 PARTIAL / 3 PENDING / 2 BLOCKED; geschlossen                                          |
-| Core provider-neutral HTTP Alerting                                | PASSED             | Automatisierter isolierter Receiver-Test; keine externe Zustellung oder On-call-Aussage             |
-| Trigger/Resolve, Severity/Priority, Dedup-Key                      | PASSED             | Payload- und Receiver-Vertrag automatisiert geprüft                                                 |
-| Transportfehler, Timeout und Fehler-Audit                          | PASSED             | Fail-closed; vorhandene Route wiederholt nicht automatisch (ein Versuch)                            |
-| Optional PagerDuty Provider Validation                             | NOT PERFORMED      | Kein Account/Secret; keine Voraussetzung für Core-Acceptance                                        |
-| Repräsentativer menschlicher External Notification / On-call Drill | PENDING            | Genehmigter externer Kanal, Operator/Observer, Zeitfenster und echte Receipt-/ACK-Evidence nötig    |
-| Operational/SLA Alert Response                                     | PENDING            | Kein realer Bereitschaftslauf; lokaler Receiver misst keine menschliche Reaktion                    |
-| Operational RPO/RTO Plan                                           | READY FOR APPROVAL | Testziele freigegeben; repräsentative Quelle, Recovery-Umgebung und Messscope gesondert freizugeben |
-| Operational/SLA RPO/RTO                                            | PENDING            | Kein repräsentativer operativer Messlauf                                                            |
-| IAM Least Privilege                                                | BLOCKED            | `IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId`; kein Workaround                |
-| Staging Recovery preparation                                       | READY              | Runbook, evidence schema and local validate-only preflight prepared; no external execution claimed  |
-| Staging Recovery execution                                         | BLOCKED            | Awaiting approved source/principal; IAM least-privilege status remains separately blocked           |
-| Vertragliche SLA-Abnahme                                           | NOT ASSESSED       | Keine Vertragszahlen oder SLA-Abnahme behauptet                                                     |
+| Bereich                                           | Status                   | Abgrenzung / nächste Voraussetzung                                                                  |
+| ------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------- |
+| Phase 3 technische Acceptance                     | CLOSED                   | 13 PASSED / 0 PARTIAL / 3 PENDING / 2 BLOCKED; geschlossen                                          |
+| Core provider-neutral HTTP Alerting               | PASSED                   | Automatisierter isolierter Receiver-Test; keine externe Zustellung oder On-call-Aussage             |
+| Trigger/Resolve, Severity/Priority, Dedup-Key     | PASSED                   | Payload- und Receiver-Vertrag automatisiert geprüft                                                 |
+| Transportfehler, Timeout und Fehler-Audit         | PASSED                   | Fail-closed; vorhandene Route wiederholt nicht automatisch (ein Versuch)                            |
+| Optional PagerDuty Provider Validation            | NOT PERFORMED            | Kein Account/Secret; keine Voraussetzung für Core-Acceptance                                        |
+| Human External Notification / Human-On-Call Drill | PASSED                   | [Run 4](RUN-4-ACCEPTANCE.md): reale Primary-Kette, Resolve, FINALIZED / PASS                        |
+| Operational/SLA Alert Response                    | PENDING                  | Primary-Pfad Run 4 PASSED; allgemeine Bereitschafts-/SLA-Ziele nicht abgenommen                     |
+| Operational RPO/RTO Plan                          | READY FOR APPROVAL       | Testziele freigegeben; repräsentative Quelle, Recovery-Umgebung und Messscope gesondert freizugeben |
+| Operational/SLA RPO/RTO                           | PENDING                  | Kein repräsentativer operativer Messlauf                                                            |
+| IAM Least Privilege                               | BLOCKED                  | `IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId`; kein Workaround                |
+| Staging Recovery preparation                      | READY                    | Runbook, evidence schema and local validate-only preflight prepared; no external execution claimed  |
+| Staging Recovery execution                        | BLOCKED                  | Awaiting approved source/principal; IAM least-privilege status remains separately blocked           |
+| Vertragliche SLA-Abnahme                          | NOT ASSESSED             | Keine Vertragszahlen oder SLA-Abnahme behauptet                                                     |
+| Operational Preparation                           | READY                    | Run-spezifische Recovery-Freigaben fehlen                                                           |
+| Hardware Validation                               | PENDING – separat später | Kein Hardwarebeleg; kein Blocker dieser Non-Production-Closure                                      |
 
 ## Vorhandene Implementierung und Tests
 
@@ -47,12 +49,12 @@ Die bestehenden Watchdog-Tests decken fünf isolierte Fehlerklassifikationen, si
 Der Human-Drill hat eine [konkrete Operator-Ausführungskarte](HUMAN-ON-CALL-EXECUTION.md)
 mit TEST-Trigger/Resolve, Eskalation und Fehlerfällen sowie eine
 [versionierte Evidence-Ergänzung](HUMAN-ON-CALL-EVIDENCE.md).
-Sie ist operator preparation, keine Ausführung oder Versandfreigabe.
+Die Karten bleiben Vorbereitung; [Run 4](RUN-4-ACCEPTANCE.md) belegt die reale erfolgreiche Ausführung.
 
-Die einzige verbindliche Restpunktliste und Reihenfolge stehen in der [Gesamtbewertung](ASSESSMENT.md). Konkrete Betreiberinputs und Freigaben stehen als Nächstes an; die Planerstellung ist abgeschlossen. Der separate externe Human-Drill kann unabhängig von DB-Recovery vorbereitet werden. Das [Staging-Runbook](STAGING-RECOVERY-RUNBOOK.md) beschreibt das Verfahren; seine Vorlage bleibt NOT_EXECUTED/BLOCKED.
+Die einzige verbindliche Restpunktliste und Reihenfolge stehen in der [Gesamtbewertung](ASSESSMENT.md). Konkrete Betreiberinputs und Freigaben stehen als Nächstes an; die Planerstellung ist abgeschlossen. Der Human-Drill ist im Primary-Scope PASSED. Das [Staging-Runbook](STAGING-RECOVERY-RUNBOOK.md) beschreibt das Verfahren; seine Vorlage bleibt NOT_EXECUTED/BLOCKED.
 
 ## Grenzen und Validierung
 
-Keine echte externe Provideranfrage, kein Production-Zugriff, keine Kundendaten, Hardware, IAM-/Bucket-Policy-, Credential-, ContractUserId- oder Staging-Recovery-Änderung. Die Workflow-Schedule des akzeptierten Watchdogs blieb unverändert.
+In dieser Dokumentationskonsolidierung keine echte externe Provideranfrage, kein Production-Zugriff, keine Kundendaten, Hardware, IAM-/Bucket-Policy-, Credential-, ContractUserId- oder Staging-Recovery-Änderung. Die Workflow-Schedule des akzeptierten Watchdogs blieb unverändert.
 
 Die relevanten Node-Tests sind `tests/wal-offsite.test.mjs`, `tests/wal-watchdog.test.mjs` und `tests/pagerduty-events-v2.test.mjs`. Die bestehende CI führt den WAL-/Watchdog-Testumfang aus; PagerDuty-Adaptertests sind Offline-Vertragstests ohne Credential und ohne externe Anfrage.

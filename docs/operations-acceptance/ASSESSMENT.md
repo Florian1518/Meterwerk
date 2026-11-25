@@ -1,32 +1,14 @@
 # Phase 3 – konsolidierte Operational-Acceptance-Bewertung
 
-## Ergänzung 13.11.2026 UTC: lokale Runner-Fähigkeit
+Stand: 25.11.2026 UTC; lokale Basis 23d2011. Keine externe Nachprüfung.
 
 **HUMAN ON-CALL DRILL RUNNER: LOCALLY VALIDATED**
 
 **HUMAN ON-CALL DRILL RUNNER RESUME: LOCALLY VALIDATED**
 
-Providerneutraler Ablauf mit bestehendem Watchdog-Envelope/Audit, erweitertem
-lokalem Receiver und explizit synthetischer ACK ist implementiert und offline
-geprüft. [Ausführung und Grenzen](HUMAN-ON-CALL-EXECUTION.md),
-[Prüfergebnisse](VALIDATION.md), [Evidence](EVIDENCE-INDEX.md).
-Dies ist Software capability plus local synthetic validation, kein real external
-human drill. Externer Versand ist in dieser Version nicht implementiert/freigeschaltet.
-Keine Änderung der folgenden verbindlichen Gesamtstatuswerte oder Restpunkte.
-
-HUMAN EXTERNAL NOTIFICATION / ON-CALL: PENDING REAL HUMAN DRILL
-
-IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId
-
-STAGING RECOVERY EXECUTION: BLOCKED – awaiting approved source/principal
-
-PHASE 3 OPERATIONAL ACCEPTANCE: PENDING EXTERNAL VALIDATION
-
-Stand: 12.11.2026, Berichtszeitzone UTC. Bewertete lokale Ausgangsbasis:
-`628a7257877385f69abbdd6b413aa7c5565176a9`, Branch
-`docs/phase-3-operational-acceptance-plan`. Keine externe Nachprüfung in dieser
-Konsolidierung. Historische externe Belege werden ausschließlich aus den
-versionierten Quellen gelesen.
+**HUMAN EXTERNAL NOTIFICATION / ON-CALL: PASSED** – [Run 4](RUN-4-ACCEPTANCE.md).
+Reale Primary-Kette mit Human ACK, Resolve und finalisierter Evidence.
+Run 1–3 bleiben negative Operational Findings.
 
 Dieses Dokument ist die verbindliche aktuelle Gesamtbewertung und die einzige
 verbindliche externe Restpunktliste für den Recovery-/WAL-/Alert-Scope.
@@ -42,14 +24,15 @@ Freigabe und führen keine zusätzliche Restpunktliste.
 | ---------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PHASE 3 TECHNICAL ACCEPTANCE                   | CLOSED                                       | Akzeptierte technische Baseline; 13 PASSED / 0 PARTIAL / 3 PENDING / 2 BLOCKED in der historischen gemischten Matrix, kein operativer Gesamt-PASS |
 | PHASE 3 OPERATIONAL PREPARATION                | READY                                        | Dokumente, lokale Guards und Vorlagen vorbereitet; run-spezifische Freigaben weiterhin offen                                                      |
-| PHASE 3 OPERATIONAL ACCEPTANCE                 | PENDING EXTERNAL VALIDATION                  | Reale Recovery, IAM und menschlicher externer Drill nicht abgenommen                                                                              |
+| PHASE 3 OPERATIONAL ACCEPTANCE                 | PENDING EXTERNAL VALIDATION                  | Reale Recovery, IAM und operative RPO/RTO offen; Human-Drill PASSED                                                                               |
 | CORE ALERTING OPERATIONAL ACCEPTANCE           | PASSED                                       | Ausschließlich automatisierter lokaler providerneutraler HTTP-Receiver-Test                                                                       |
 | OPTIONAL PAGERDUTY PROVIDER VALIDATION         | NOT PERFORMED                                | Mock-Vertragstests sind keine Anbieterzustellung; optional, kein allgemeiner Blocker                                                              |
 | STAGING RECOVERY PREPARATION                   | READY                                        | Runbook, validate-only Preflight und leere Evidence-Vorlage                                                                                       |
 | STAGING RECOVERY EXECUTION                     | BLOCKED – awaiting approved source/principal | Keine reale Staging-Recovery ausgeführt                                                                                                           |
 | IAM LEAST PRIVILEGE                            | BLOCKED – awaiting real IONOS ContractUserId | Keine reale Minimalrechtevalidierung                                                                                                              |
 | Operational RPO/RTO                            | NOT YET VALIDATED BY REAL RECOVERY EXECUTION | Technische Baselines und Testziele sind keine operative Messung                                                                                   |
-| Human external notification / on-call response | PENDING REAL HUMAN DRILL                     | Historische menschliche ACK im synthetischen lokalen Drill ersetzt keine externe Alarmierung                                                      |
+| Human external notification / on-call response | PASSED                                       | Run 4: reale Primary-Kette, Resolve, FINALIZED / PASS; kein Backup-PASS                                                                           |
+| Hardware Validation                            | PENDING – separat später                     | Keine Hardwaretests; kein Blocker dieser Non-Production-Closure                                                                                   |
 | Vertragliche SLA-Abnahme                       | NOT ASSESSED                                 | Keine Vertragswerte geliefert oder abgenommen                                                                                                     |
 
 RPO ≤300 s und RTO ≤4 h sind übergebene freigegebene **Testziele**. Sie sind
@@ -89,28 +72,21 @@ Gateway-Transport-Phase und andere Produktphasen bleiben außerhalb dieser Abnah
 
 ## Remaining External Blockers – verbindliche Restpunktliste
 
-Die folgenden Nummern sind Arbeitsreihenfolge, **keine Evidence-IDs**. Sämtliche
-Punkte sind offen; kein lokaler Test kann sie schließen. Zuständigkeiten sind
-benötigte Rollen, keine Behauptung bereits benannter Personen.
+Priorisierte Arbeitsreihenfolge, keine Evidence-IDs. Alle Closure-Restpunkte sind
+**ohne Hardware** abschließbar. Die bisherigen Human-Restpunkte 14–15 sind durch
+Run 4 geschlossen; die übrigen Anforderungen sind unten vollständig gebündelt.
+Rollen bezeichnen benötigte Verantwortlichkeiten, keine bereits benannten Personen.
 
-| Nr. | Extern erforderlicher Punkt                                | Benötigter Abschlussbeleg / zuständige Rolle                                                                                                                                                                                                                                                                                  |
-| --- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Echte IONOS ContractUserId                                 | Provider-/Account-Owner bestätigt reale Identität und deren Zuordnung; keine Ersatz-ID                                                                                                                                                                                                                                        |
-| 2   | IAM Least Privilege validieren                             | Security-/Provider-Owner prüft erlaubte Quell-/Zielaktionen und verweigerte fremde/erweiterte Aktionen am realen Principal; bereinigte Evidence und Review                                                                                                                                                                    |
-| 3   | Approved non-production recovery source                    | Daten-/Storage-Owner genehmigt exaktes Backup, unveränderliche Version, Recovery Point, Manifest, Hash/Größe, Integrität und sichere Entschlüsselungsreferenz; keine Kundendaten; WAL nur mit vollständigem Nachweis                                                                                                          |
-| 4   | Isolated recovery target                                   | Betreiber genehmigt getrennte leere DB, Storage, Account/Region, Netzwerkisolation und erforderliche Service-Ressourcen; keine aktive Staging-DB überschreiben                                                                                                                                                                |
-| 5   | Time-limited approved principal                            | Benannter, befristeter Principal mit source-read/decrypt und zielbeschränkten Rechten, autorisierte sichere Credential-Bereitstellung sowie Ablauf/Widerruf; kein Admin-Workaround                                                                                                                                            |
-| 6   | Repräsentativen Run-Scope und Artefakte genehmigen         | Operations Owner bestätigt Code-/Plan-SHA, unveränderliche Images/Migrationen, tatsächliche Verfügbarkeit benötigter Komponenten, Lastprofil, Quelle/Full-vs-PITR, Messgrenzen, UTC-/Clock-Verfahren, Service-/Business-Prüfungen und Stabilitätsfenster (A5–A7); technische Branch-Evidence beweist keine Zielbereitstellung |
-| 7   | Change Approval                                            | Change Owner genehmigt konkreten Run, Zeitfenster, Operator/Observer, Abbruchkontakt und Ausführungsauftrag (A6/A9)                                                                                                                                                                                                           |
-| 8   | Rollback Approval                                          | Verantwortlicher bestätigt Stop-/Quarantäne-/Traffic-geschlossen-Verfahren und Rückkehrbedingungen; kein impliziter DB-Rollback                                                                                                                                                                                               |
-| 9   | Cleanup Approval                                           | Ressourcenliste, Lösch-/Aufbewahrungsentscheidung, Verantwortlicher und Ablauf; Quelle bleibt unangetastet                                                                                                                                                                                                                    |
-| 10  | Evidence-Aufbewahrung und unabhängigen Reviewer bestätigen | Genehmigter Store, Zugriffsrollen, Retention/Löschregel und benannter Reviewer (A8/A9); keine Secrets im Repository                                                                                                                                                                                                           |
-| 11  | Reale Staging Recovery ausführen und prüfen                | Genehmigter Operatorlauf mit Integrität, Migration, DB/App/Worker/Storage/MQTT-Software-Smoke, Businessvalidierung, Timeline und Cleanup-/Retention-Nachweis                                                                                                                                                                  |
-| 12  | Reale RPO-Messung und Review                               | Incident-/Commitbezug, wiederhergestellter Frontier und verlorene bestätigte Probes; für WAL-Scope zusätzlich repräsentative Protection-Lag-/Startup-Beobachtung gemäß Messplan; kein synthetischer Timing-Ersatz                                                                                                             |
-| 13  | Reale RTO-Messung und Review                               | Vorab genehmigter Start bis vollständige Service-/Business-Wiederherstellung einschließlich Operator und Stabilität; keine reine Restore-Dauer                                                                                                                                                                                |
-| 14  | Externen Human-Drill vorbereiten und autorisieren          | Betreiber benennt Kanal, Receipt-Verfahren, sichere Zugangsreferenzen, Operator/Backup, unabhängigen Observer, Ziele, Zeitfenster und Versandauftrag (A1–A5/A8/A9); tatsächlichen Kandidaten und Kanalfähigkeit prüfen                                                                                                        |
-| 15  | Human External Notification / On-Call Drill ausführen      | Verifizierter externer Receipt, authentifizierte Person mit Seen/ACK, Diagnose/Reparatur und zwei Healthy-Beobachtungen; ACK lässt Health unverändert; unabhängiger Review                                                                                                                                                    |
-| 16  | Finale Operational Acceptance durch Verantwortliche        | Reviewer/Operations Owner akzeptieren vollständige reale Evidence und Findings im genehmigten Scope; getrennte Gateentscheidungen, keine automatisierte Hochstufung                                                                                                                                                           |
+| Priorität / Punkt                            | Status  | Blocker                                                  | Extern benötigt                                                                                                                                                                                                                                           | Lokal vorbereitet                                                                                                  | Exakter nächster Operator-Schritt                                                                                                                                                                                                     | Blockiert Closure?    |
+| -------------------------------------------- | ------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| P1 IONOS / IAM Least Privilege               | BLOCKED | Echte ContractUserId und Minimalrechte-Evidence fehlen   | Account-Owner bestätigt Identität/Zuordnung; Security-Owner genehmigt befristeten Principal und konkrete Ressourcenrechte                                                                                                                                 | IAM-Gates, Prüfplan, Recovery-Runbook                                                                              | Echte ContractUserId sicher beziehen und zuordnen; für P2-Ressourcen erlaubte source-read/decrypt-/Zielaktionen sowie verweigerte fremde/erweiterte Aktionen am realen Principal prüfen und bereinigt reviewen; kein Admin-Workaround | Ja                    |
+| P2 Recovery-Quelle, Ziel, Principal          | BLOCKED | Approved source/principal und isoliertes Ziel fehlen     | Genehmigte Non-Production-Quelle mit Version, Manifest, Hash/Größe, Recovery Point, Entschlüsselungsreferenz; leere Ziel-DB, Storage/Account/Region/Netz, sichere befristete Credentials                                                                  | Runbook, Evidence-Vorlage, validate-only Preflight                                                                 | Owner bestätigen exakte Quell-/Zielreferenzen und Integrität; Full-vs-PITR festlegen (PITR nur mit vollständiger Base-/WAL-Kette), Rechte/Ablauf/Widerruf dokumentieren; aktive Staging-DB nicht überschreiben                        | Ja                    |
+| P3 Run-Scope und Freigaben                   | BLOCKED | Run-spezifisches GO fehlt                                | Operations-/Change-Owner: Kandidat/Plan-SHA, Images/Migrationen, verfügbare Services, Lastprofil, UTC/Clock-Verfahren, Operator/Observer, Zeitfenster/Abbruchkontakt, Change/Rollback/Cleanup, Store/Zugriff/Retention ≥90 Tage und unabhängiger Reviewer | A5–A9, Messplan, Runbook und Preflight                                                                             | Vor T0 Messbeginn/-ende, Service-/Business-Smoke und Stabilitätsfenster festlegen; alle Freigaben im Run-Record sammeln, lokal validate-only prüfen und GO protokollieren                                                             | Ja                    |
+| P4 Reale Staging Recovery / Restore-Evidence | BLOCKED | Kein realer Lauf; P1–P3 offen                            | Genehmigter Operatorlauf im isolierten Ziel und unabhängiger Review                                                                                                                                                                                       | Restore-/Integritäts-/Migrationsverfahren, DB/App/Worker/Storage/MQTT-Software-Smoke, Evidence-Schema/Negativtests | Nach GO Runbook im genehmigten Fenster ausführen; Quelle unverändert lassen; Integrität, Migration, Business-Smoke, UTC-Timeline, Rohbelegreferenzen, Cleanup/Retention und Reviewerentscheidung erfassen                             | Ja                    |
+| P5 RPO Operational Validation                | PENDING | Tatsächlicher Restore-Frontier und Verlustmessung fehlen | Incident-/Commitbezug, bestätigte Probes, reale Restore-Belege und Review                                                                                                                                                                                 | Testziel ≤300 s und Messplan, keine vorbelegten Messwerte                                                          | Im P4-Lauf restaurierten Frontier und verlorene bestätigte Probes erfassen; RPO mit Clock-Uncertainty unabhängig berechnen; im WAL-Scope repräsentative Protection-Lag-/Startup-Evidence prüfen                                       | Ja                    |
+| P6 RTO Operational Validation                | PENDING | Keine reale End-to-End-Zeit                              | Genehmigter T0/Endpunkt, vollständige Service-/Business-Wiederherstellung und Review                                                                                                                                                                      | Testziel ≤4 h, UTC-Timeline und Stabilitätskriterien                                                               | Im P4-Lauf T0 bis bestätigte Business-Wiederherstellung inklusive Operator/Stabilität erfassen und unabhängig berechnen; reine Restore-Dauer reicht nicht                                                                             | Ja                    |
+| P7 Finale Operational Acceptance             | PENDING | P1–P6 und ausdrückliche Gateentscheidung fehlen          | Operations Owner und unabhängiger Reviewer akzeptieren reale Belege/Findings                                                                                                                                                                              | Matrix, Evidence Index, Run-4-PASS und historische Findings                                                        | Vollständige IAM-/Recovery-/RPO-/RTO-Belege und Run 4 reviewen, Abweichungen entscheiden und Closure ausdrücklich protokollieren; erst dann Gesamtstatus ändern                                                                       | Ja                    |
+| Später: Hardware Validation                  | PENDING | Keine reale Geräte-/Feldvalidierung                      | Separater Auftrag, reale Geräte, Testumgebung und Verantwortliche                                                                                                                                                                                         | Software-/Simulatorprüfungen, kein Hardwarebeleg                                                                   | Nach separater Beauftragung Hardware-Testscope und Geräte festlegen und echte Tests ausführen                                                                                                                                         | Nein; separater Scope |
 
 Weitere externe Voraussetzungen aus den Gates sind damit ausdrücklich enthalten:
 Kanal-/Receipt-Entscheidung, sichere Schlüsselverfügbarkeit, reale Besetzung,
@@ -121,36 +97,14 @@ noch als vermeintlich rein externer Blocker verborgen.
 
 **Keine zusätzlichen Pflichtblocker dieses Scope:** PagerDuty bleibt optional.
 Der historische GitHub-Supportfall ist laut Übergabe offen, der fehlende
-technische Schedule-Nachweis aber erledigt. Verlässliche Dauertaktung ist
+technische Schedule-Nachweis aber erledigt. P3 muss ausdrücklich festhalten, ob Dauertaktung zum beanspruchten Scope gehört; falls ja, sind reale Schedule-/Laufzeitbelege vor P7 nötig (bedingter Closure-Blocker, lokal nur technische Schedule-Evidence vorbereitet). Nächster Operator-Schritt: Operations Owner legt den Messzeitraum fest und lässt reale Laufbelege reviewen. Verlässliche Dauertaktung ist
 weiterhin unbewiesen und muss für einen beanspruchten Betriebs-Scope bewertet
 werden; ein Support-Ticket-Abschluss ist kein Ersatz für diese Messung.
 Production, Hardware, vertragliche SLA und der separate kompromittierte-Host-
 Drill sind keine Voraussetzung für die hier begrenzte Non-Production-Abnahme.
 
-## Empfohlene Abschlussreihenfolge
+## Abschlussreihenfolge
 
-Die Human-Drill-Restpunkte 14–16 sind in der
-[Ausführungskarte](HUMAN-ON-CALL-EXECUTION.md) konkretisiert: einschließlich
-verpflichtendem externem Resolve, menschlicher Resolve-Bestätigung und
-Incident-/Duplikatprüfung. Dies ist zusätzliche operator preparation;
-die oben genannten Statuswerte und fehlenden realen Nachweise bleiben unverändert.
-
-1. Identität und IAM-Prüfplan klären; Quelle/Ziel und Rechteumfang gemeinsam
-   festlegen; realen befristeten Principal prüfen (1–5). Rechteprüfung hängt
-   von den konkreten Ressourcen ab, nicht nur von einer ContractUserId.
-2. Run-Scope, Artefakte, Messverfahren, Betreiberrollen und Evidence-Store
-   festlegen; Change, Rollback und Cleanup genehmigen (6–10). Lokaler Preflight
-   unterstützt den Review, ersetzt keine der Freigaben.
-3. Im genehmigten Fenster reale Recovery durchführen; RPO/RTO während des Runs
-   erfassen, anschließend unabhängig berechnen und prüfen (11–13). Fehlversuche
-   erhalten, Cleanup dokumentieren; Zielverfehlung bleibt FAILED.
-4. Separaten externen Human-Drill genehmigen und durchführen (14–15). Seine
-   Vorbereitung kann parallel zu 1–10 erfolgen; technisch hängt der isolierte
-   Heartbeat-Drill nicht von DB-Recovery oder IONOS ab. Die Reihenfolge hier
-   bündelt die Abschlussprüfung, erfindet aber keine Architekturabhängigkeit.
-5. Alle realen Gates und Findings unabhängig prüfen und operative Abnahme
-   ausdrücklich erklären (16). Erst dann den Gesamtstatus ändern; technische
-   Baseline und historische Fehler bleiben erhalten.
-
-Lokale Prüfung dieser Konsolidierung wird im [Prüfbericht](VALIDATION.md)
-festgehalten. Sie erzeugt keine externe oder menschliche operative Evidence.
+P1/P2 konkretisieren, P3 freigeben, P4 ausführen und P5/P6 am selben realen
+Lauf messen und reviewen. Danach P7 entscheiden. Human-On-Call ist für den
+Primary-Pfad PASSED. Hardware bleibt separat. Lokale Prüfungen: [VALIDATION](VALIDATION.md).

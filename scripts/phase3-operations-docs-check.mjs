@@ -39,10 +39,7 @@ for (const [item, status] of [
   ],
   ["IAM LEAST PRIVILEGE", "BLOCKED – awaiting real IONOS ContractUserId"],
   ["Operational RPO/RTO", "NOT YET VALIDATED BY REAL RECOVERY EXECUTION"],
-  [
-    "Human external notification / on-call response",
-    "PENDING REAL HUMAN DRILL",
-  ],
+  ["Human external notification / on-call response", "PASSED"],
 ]) {
   const row = assessment.split(/\r?\n/).find((line) =>
     line
@@ -180,6 +177,22 @@ assert.ok(!technical.includes("Der formale Abschluss erfolgt mit Review"));
 assert.ok(
   !read(`${base}EVIDENCE-SCHEMA.md`).includes("Vorlage ausschließlich null"),
 );
+
+const run4 = read(base + "RUN-4-ACCEPTANCE.md");
+for (const expected of [
+  "resend-20261124-ca1c9e93-ca20-471b-ab15-8712be6560d0",
+  "drill:debfd782-8fc7-4777-8ecf-d043c79e11b1",
+  "COMPLETED",
+  "FINALIZED",
+  "WINDOW_EXPIRED_INCOMPLETE",
+  "TIMEOUT_UNKNOWN",
+  "ABORTED / FAIL",
+  "ONCALL_EMAIL_SEND=false",
+])
+  assert.ok(run4.includes(expected), expected);
+assert.ok(assessment.includes("Hardware Validation"));
+assert.ok(index.includes("[Run 4"));
+
 console.log(
   `Phase-3 document consistency passed; ${inventory.files.length} historical snapshot hashes preserved; templates remain unexecuted.`,
 );

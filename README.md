@@ -247,7 +247,7 @@ Für lokale Entwicklung: Datenbank mit `pnpm db:local` starten, Migrationen nach
 
 ## Independent WAL Watchdog
 
-Der nächste operative Schritt ist als [Non-Production-Abnahmepaket](docs/operations-acceptance/README.md) vorbereitet: externe Notification-/On-call-Architektur, Drillverfahren, RPO/RTO-Messpläne und explizite Freigaben. Ohne Providerfreigabe und separat geprüfte Integration ist die Ausführung blockiert; die geschlossene technische Phase-3-Abnahme bleibt unverändert.
+Der nächste operative Schritt ist als [Non-Production-Abnahmepaket](docs/operations-acceptance/README.md) vorbereitet: externe Notification-/On-call-Architektur, Drillverfahren, RPO/RTO-Messpläne und explizite Freigaben. Der reale [Human-On-Call Run 4](docs/operations-acceptance/RUN-4-ACCEPTANCE.md) ist PASSED; IAM, reale Recovery und operative RPO/RTO bleiben offen; die geschlossene technische Phase-3-Abnahme bleibt unverändert.
 
 Der isolierte Watchdog ist für einen Fünf-Minuten-Takt konfiguriert und sendet synthetische Meldungen an einen separaten Loopback-Empfänger. Zwei echte Schedule-Läufe und eine menschliche ACK im isolierten Drill sind belegt; eine verlässliche operative Taktung und Operational/SLA Alert Response bleiben unbewiesen. **PHASE 3 TECHNICAL ACCEPTANCE: CLOSED.** Verbindlicher Status, getestete SHAs und Grenzen stehen in der [finalen Abnahmematrix](docs/acceptance/PHASE-3-FINAL-ACCEPTANCE.md); Einrichtung und isolierte Tests im [Integrationsnachweis](docs/acceptance/INDEPENDENT-WATCHDOG-INTEGRATION.md).
 
