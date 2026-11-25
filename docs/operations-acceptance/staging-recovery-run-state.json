@@ -4,13 +4,13 @@
   "executionStatus": "NOT_EXECUTED",
   "result": "BLOCKED",
   "plan": {
-    "runId": null,
+    "runId": "staging-recovery-preparation-f2a89d1",
     "environment": "staging-recovery",
     "dataScope": "non-production-synthetic-data",
     "candidateSha": null,
-    "planRevisionSha": null,
+    "planRevisionSha": "f2a89d188dde37cf434aee21585be0f8e43b7812",
     "source": {
-      "mode": null,
+      "mode": "full-backup",
       "environment": "staging",
       "providerRef": null,
       "accountRef": null,
@@ -25,7 +25,7 @@
       "sizeBytes": null,
       "backupAtUtc": null,
       "selectedRecoveryPointAtUtc": null,
-      "expectedDataStateRef": null,
+      "expectedDataStateRef": "docs/operations-acceptance/RPO-RTO-PLAN.md",
       "commitJournalRef": null,
       "clientAckJournalRef": null,
       "encryptionKeyRef": null,
@@ -87,14 +87,22 @@
       "authorizationRef": null,
       "startsAtUtc": null,
       "expiresAtUtc": null,
-      "temporary": null,
-      "admin": null,
-      "productionAccess": null,
-      "defaultCredentials": null,
-      "auditEnabled": null,
+      "temporary": true,
+      "admin": false,
+      "productionAccess": false,
+      "defaultCredentials": false,
+      "auditEnabled": true,
       "sourceResourceRef": null,
       "targetResourceRef": null,
-      "permissions": [],
+      "permissions": [
+        "source:read-version",
+        "source:decrypt",
+        "target:restore",
+        "target:migrate",
+        "target:service-operate",
+        "target:validate",
+        "target:cleanup-run-resources"
+      ],
       "providerPermissionMapping": {
         "ref": null,
         "sha256": null
@@ -114,16 +122,16 @@
       "windowStartAtUtc": null,
       "windowEndAtUtc": null,
       "rollbackProcedure": {
-        "ref": null,
-        "sha256": null
+        "ref": "docs/operations-acceptance/STAGING-RECOVERY-RUNBOOK.md",
+        "sha256": "8af33a7df2b3706646e2c7528fe8e8d2f3aff3f97035fffb55057fbde25e5a0d"
       },
       "abortProcedure": {
-        "ref": null,
-        "sha256": null
+        "ref": "docs/operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md",
+        "sha256": "565631d2655243ef7a0ef8985ebe41a5f965b8b6095b52d0e2945f470a180691"
       },
       "cleanupProcedure": {
-        "ref": null,
-        "sha256": null
+        "ref": "docs/operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md",
+        "sha256": "565631d2655243ef7a0ef8985ebe41a5f965b8b6095b52d0e2945f470a180691"
       },
       "cleanupInventoryRef": null,
       "evidenceStoreRef": null,
@@ -131,57 +139,30 @@
       "retentionDays": null,
       "commands": {
         "PREFLIGHT": {
-          "ref": null,
-          "sha256": null
+          "ref": "scripts/staging-recovery-preflight.mjs",
+          "sha256": "79711b773452a521bae0750d838db3920e01b0cd58bc794d48d56428ac9b61e1"
         },
-        "SOURCE_VALIDATION": {
-          "ref": null,
-          "sha256": null
-        },
-        "TARGET_VALIDATION": {
-          "ref": null,
-          "sha256": null
-        },
-        "RESTORE_START": {
-          "ref": null,
-          "sha256": null
-        },
-        "RESTORE_COMPLETION": {
-          "ref": null,
-          "sha256": null
-        },
-        "SCHEMA_MIGRATION": {
-          "ref": null,
-          "sha256": null
-        },
-        "APPLICATION_CONNECTIVITY": {
-          "ref": null,
-          "sha256": null
-        },
-        "INTEGRITY_VALIDATION": {
-          "ref": null,
-          "sha256": null
-        },
-        "BUSINESS_VALIDATION": {
-          "ref": null,
-          "sha256": null
-        },
-        "CLEANUP": {
-          "ref": null,
-          "sha256": null
-        }
+        "SOURCE_VALIDATION": null,
+        "TARGET_VALIDATION": null,
+        "RESTORE_START": null,
+        "RESTORE_COMPLETION": null,
+        "SCHEMA_MIGRATION": null,
+        "APPLICATION_CONNECTIVITY": null,
+        "INTEGRITY_VALIDATION": null,
+        "BUSINESS_VALIDATION": null,
+        "CLEANUP": null
       },
       "businessChecks": {
-        "ref": null,
-        "sha256": null
+        "ref": "docs/STAGING.md",
+        "sha256": "66c93dee4e32eea2afbc96706b040831cb8c3ccadae2c8b93d66b0bafd03728c"
       },
       "integrityQueries": {
-        "ref": null,
-        "sha256": null
+        "ref": "docs/operations-acceptance/STAGING-RECOVERY-RUNBOOK.md",
+        "sha256": "8af33a7df2b3706646e2c7528fe8e8d2f3aff3f97035fffb55057fbde25e5a0d"
       },
       "measurementProcedure": {
-        "ref": null,
-        "sha256": null
+        "ref": "docs/operations-acceptance/RPO-RTO-PLAN.md",
+        "sha256": "aa02fa61d2c37f0e6971ae423e34689feb4a44a70f52b3a9eca1479c1a4248ea"
       },
       "rtoStart": "incident-declared",
       "rtoEnd": "business-restored-after-stability",
@@ -197,6 +178,48 @@
       "loadProfile": {
         "ref": null,
         "sha256": null
+      },
+      "procedures": {
+        "PREFLIGHT": {
+          "ref": "scripts/staging-recovery-preflight.mjs",
+          "sha256": "79711b773452a521bae0750d838db3920e01b0cd58bc794d48d56428ac9b61e1"
+        },
+        "SOURCE_VALIDATION": {
+          "ref": "docs/operations-acceptance/STAGING-RECOVERY-RUNBOOK.md",
+          "sha256": "8af33a7df2b3706646e2c7528fe8e8d2f3aff3f97035fffb55057fbde25e5a0d"
+        },
+        "TARGET_VALIDATION": {
+          "ref": "docs/operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md",
+          "sha256": "565631d2655243ef7a0ef8985ebe41a5f965b8b6095b52d0e2945f470a180691"
+        },
+        "RESTORE_START": {
+          "ref": "docs/operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md",
+          "sha256": "565631d2655243ef7a0ef8985ebe41a5f965b8b6095b52d0e2945f470a180691"
+        },
+        "RESTORE_COMPLETION": {
+          "ref": "docs/operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md",
+          "sha256": "565631d2655243ef7a0ef8985ebe41a5f965b8b6095b52d0e2945f470a180691"
+        },
+        "SCHEMA_MIGRATION": {
+          "ref": "docs/operations-acceptance/STAGING-RECOVERY-RUNBOOK.md",
+          "sha256": "8af33a7df2b3706646e2c7528fe8e8d2f3aff3f97035fffb55057fbde25e5a0d"
+        },
+        "APPLICATION_CONNECTIVITY": {
+          "ref": "docs/STAGING.md",
+          "sha256": "66c93dee4e32eea2afbc96706b040831cb8c3ccadae2c8b93d66b0bafd03728c"
+        },
+        "INTEGRITY_VALIDATION": {
+          "ref": "docs/operations-acceptance/STAGING-RECOVERY-RUNBOOK.md",
+          "sha256": "8af33a7df2b3706646e2c7528fe8e8d2f3aff3f97035fffb55057fbde25e5a0d"
+        },
+        "BUSINESS_VALIDATION": {
+          "ref": "docs/STAGING.md",
+          "sha256": "66c93dee4e32eea2afbc96706b040831cb8c3ccadae2c8b93d66b0bafd03728c"
+        },
+        "CLEANUP": {
+          "ref": "docs/operations-acceptance/RECOVERY-EXECUTION-PACKAGE.md",
+          "sha256": "565631d2655243ef7a0ef8985ebe41a5f965b8b6095b52d0e2945f470a180691"
+        }
       }
     }
   },

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   planSchema,
@@ -46,6 +47,7 @@ function fixture() {
   const plan = fill(z.toJSONSchema(planSchema));
   plan.source.mode = "full-backup";
   plan.source.walCoverageEvidence = null;
+  for (const name of phases) plan.operation.commands[name] = artifact();
   plan.principal.sourceResourceRef = plan.source.resourceRef;
   plan.principal.targetResourceRef = plan.target.targetRef;
   plan.operation.windowStartAtUtc = utc(-60);
@@ -138,7 +140,12 @@ function complete() {
 
 test("prepared real run has no invented IDs, approvals, measurements or execution", () => {
   const p = JSON.parse(readFileSync(templatePath));
-  assert.equal(p.plan.runId, null);
+  assert.equal(p.plan.runId, "staging-recovery-preparation-f2a89d1");
+  assert.equal(p.plan.candidateSha, null);
+  assert.equal(
+    p.plan.planRevisionSha,
+    "f2a89d188dde37cf434aee21585be0f8e43b7812",
+  );
   for (const v of [
     p.plan.source.resourceRef,
     p.plan.target.targetRef,
@@ -154,6 +161,39 @@ test("prepared real run has no invented IDs, approvals, measurements or executio
   assert.equal(r.status, "BLOCKED");
   assert.ok(r.missing.some((x) => x.includes("contractUserId")));
   assert.ok(r.missing.some((x) => x.includes("windowEnd")));
+});
+test("prepared local procedure references bind to versioned artifacts by SHA-256", () => {
+  const p = JSON.parse(readFileSync(templatePath));
+  for (const [name, item] of Object.entries(p.plan.operation.procedures)) {
+    const bytes = execFileSync("git", ["show", `HEAD:${item.ref}`]);
+    assert.equal(
+      createHash("sha256").update(bytes).digest("hex"),
+      item.sha256,
+      `${name} must hash the versioned local artifact`,
+    );
+  }
+  for (const item of [
+    p.plan.operation.rollbackProcedure,
+    p.plan.operation.abortProcedure,
+    p.plan.operation.cleanupProcedure,
+    p.plan.operation.businessChecks,
+    p.plan.operation.integrityQueries,
+    p.plan.operation.measurementProcedure,
+  ]) {
+    const bytes = execFileSync("git", ["show", `HEAD:${item.ref}`]);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), item.sha256);
+  }
+});
+test("prepared state keeps provider commands external and required", () => {
+  const p = JSON.parse(readFileSync(templatePath));
+  const r = preflightRecoveryPackage(p, now);
+  assert.equal(r.status, "BLOCKED");
+  for (const name of phases.filter((name) => name !== "PREFLIGHT"))
+    assert.ok(
+      r.missing.includes(
+        `plan.operation.commands.${name}:EXTERNAL_EXECUTION_COMMAND_REQUIRED`,
+      ),
+    );
 });
 test("fully bound synthetic fixture is ready but never executes or mutates", () => {
   const p = fixture();

@@ -144,7 +144,10 @@ export const planSchema = obj({
     evidenceStoreRef: ref,
     accessPolicyRef: ref,
     retentionDays: z.number().int().min(90),
-    commands: phaseMap(artifact),
+    // Provider-specific executable commands are external inputs. Local phase
+    // procedures are separately referenced below and are not execution evidence.
+    commands: phaseMap(artifact.nullable()),
+    procedures: phaseMap(artifact),
     businessChecks: artifact,
     integrityQueries: artifact,
     measurementProcedure: artifact,
@@ -276,20 +279,29 @@ export function preflightRecoveryPackage(input, now = new Date()) {
       missing: ["SECRET_VALUES_FORBIDDEN"],
     };
   const parsed = packageSchema.safeParse(input);
-  if (!parsed.success)
+  if (!parsed.success) {
+    const schemaMissing = parsed.error.issues.map(
+      (i) => `${i.path.join(".") || "package"}:REQUIRED_OR_INVALID`,
+    );
+    const externalCommands = phases
+      .filter((name) => input?.plan?.operation?.commands?.[name] == null)
+      .map(
+        (name) =>
+          `plan.operation.commands.${name}:EXTERNAL_EXECUTION_COMMAND_REQUIRED`,
+      );
     return {
       status: "BLOCKED",
       executionStatus: "NOT_EXECUTED",
-      missing: [
-        ...new Set(
-          parsed.error.issues.map(
-            (i) => `${i.path.join(".") || "package"}:REQUIRED_OR_INVALID`,
-          ),
-        ),
-      ],
+      missing: [...new Set([...schemaMissing, ...externalCommands])],
     };
+  }
   const { plan: p, approvals, phases: evidence } = parsed.data;
   const digest = planSha256(p);
+  for (const name of phases)
+    check(
+      p.operation.commands[name] !== null,
+      `plan.operation.commands.${name}:EXTERNAL_EXECUTION_COMMAND_REQUIRED`,
+    );
   const time = now.getTime(),
     start = Date.parse(p.operation.windowStartAtUtc),
     end = Date.parse(p.operation.windowEndAtUtc);
