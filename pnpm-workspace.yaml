@@ -11,6 +11,11 @@ allowBuilds:
 overrides:
   mysql2: 3.23.1
   deepmerge-ts: 8.0.2
+  # Prisma 7.10.0 pins this Prisma-CLI-only dependency to a vulnerable exact version.
+  effect: 3.22.1
+  # eslint-config-next 16.4.5 permits typescript-eslint ^8.56.0; pin the
+  # compatible latest release because its 8.70.0 tree still selects vulnerable minimatch 10.x.
+  typescript-eslint@^8.56.0: 8.74.0
   fast-uri: 3.1.9
   ip-address: 10.7.4
   zod: 4.6.6
