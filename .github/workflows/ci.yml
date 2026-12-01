@@ -58,7 +58,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
-      - run: pnpm test
+      - run: env -u DATABASE_URL pnpm test
       - name: Test WAL predicates and independent watchdog notification route
         run: node --test tests/wal-offsite.test.mjs tests/wal-watchdog.test.mjs
         env:
@@ -104,7 +104,7 @@ jobs:
       - run: pnpm db:generate
       - run: pnpm db:seed
       - run: pnpm migration:check
-      - run: pnpm test:integration
+      - run: env -u DATABASE_URL pnpm test:integration
       - run: pnpm test:security
         env: { SEED_DEMO: "true" }
       - run: pnpm test:public-api
