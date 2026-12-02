@@ -12,4 +12,6 @@ overrides:
   deepmerge-ts: 8.0.2
   # Prisma 7.10.0 pins this Prisma-CLI-only dependency to a vulnerable exact version.
   effect: 3.22.1
+  # Security fix for GHSA-ghv9-86vm-4v8m.
+  cross-spawn: 7.1.0
   mysql2: 3.23.1
