@@ -542,7 +542,9 @@ test("build wiring supplies staging at build time and keeps migration tooling se
   const dockerfile = readFileSync("Dockerfile", "utf8");
   const builder = dockerfile
     .split("AS builder")[1]
-    .split(/FROM node:22(?:\.\d+\.\d+)?-alpine@sha256:[a-f0-9]{64} AS runner/)[0];
+    .split(
+      /FROM node:22(?:\.\d+\.\d+)?-alpine@sha256:[a-f0-9]{64} AS runner/,
+    )[0];
   assert.match(builder, /ARG NEXT_PUBLIC_METERWERK_ENV/);
   assert.match(
     builder,
