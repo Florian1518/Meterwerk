@@ -9,6 +9,18 @@ nötig. Evidence bleibt unter .local/oncall-drill. Nur synthetic_human_ack;
 kein externer Human-Drill, kein ausführbarer Live-Modus.
 [Bedienung und Grenzen](docs/operations-acceptance/HUMAN-ON-CALL-EXECUTION.md).
 
+## Release 1.0.0
+
+Die finale Meterwerk-1.0.0-Linie basiert auf dem real auf Staging validierten Code-Candidate
+fc9dfb3c0d20aaf521da1a609aa7eb1862d52a4 und der anschließend ergänzten Operations-Dokumentation.
+Der unterstützte finale Release läuft über master und verwendet ausschließlich immutable
+Web-, Worker- und Migrations-Images aus derselben freigegebenen Git-Revision.
+
+Auf Real-Staging wurden der vollständige Stand von 50 Migrationen, Web-Live/Ready,
+MQTT-Ingestion einschließlich erfolgreicher Subscription, ein kontrollierter VPS-Neustart
+sowie der externe HTTPS-/Basic-Auth-Pfad erfolgreich geprüft. Historische RC7-Nachweise
+bleiben unverändert erhalten.
+
 ## Phase 2: Release Supply Chain
 
 Der manuelle Releaseworkflow verwendet einen gemeinsamen Build-/Publishpfad mit
