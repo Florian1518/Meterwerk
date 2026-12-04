@@ -232,6 +232,17 @@ Benötigte Module: ssl, proxy, proxy_http, headers, rewrite, authz_core. Fehlend
 
 Die Vorlage setzt HTTP→HTTPS-Redirect und Hostprüfung nur für Staging. `ProxyRequests Off` verhindert einen Forward-Proxy, `ProxyPassInherit Off` übernimmt keine globalen Proxy-Routen. `ProxyAddHeaders Off` und explizites Entfernen/Setzen der üblichen Forwarded-Header verhindern das Anhängen ungeprüfter Clientwerte. Host/Origin werden auf die Staging-Domain/HTTPS und Client-IP auf die physische Verbindung gesetzt; HSTS gilt nur für diesen Host ohne includeSubDomains/preload. Ausschließlich Loopback:3000 ist Backend. Referenzen: [Apache RequestHeader](https://httpd.apache.org/docs/2.4/mod/mod_headers.html#requestheader), [ProxyAddHeaders](https://httpd.apache.org/docs/2.4/mod/mod_proxy.html#proxyaddheaders). Kein Backend-Egress-Netz wird hinzugefügt. Aktivierung und kontrollierter graceful Reload erfolgen erst in einem gesondert freigegebenen Schritt nach privater App-Abnahme und Regression der bestehenden Dienste. Apache ist für Meterwerk noch nicht eingerichtet.
 
+### IONOS: MQTT-Worker Secret-Rechte
+
+Beim Real-Staging am 2026-12-03 wurde bestätigt, dass das gehärtete Worker-Image als Non-Root-Benutzer
+meterwerk mit UID 101 / GID 102 läuft. Auf dem aktuellen IONOS-Staging-Host sind
+client.key und receipt.key mit Modus 0640 und Eigentümer root:messagebus (GID 101) geschützt.
+Der `mqtt-worker` benötigt deshalb im host-spezifischen IONOS-Compose-Overlay über `group_add` zusätzlich GID 101.
+
+Die numerische GID ist hostabhängig und muss vor einem Neuaufbau gegen die tatsächliche Gruppe
+der privaten MQTT-Key-Dateien geprüft werden. Keine world-readable Keys und kein Root-Container.
+Nach der Änderung mqtt.subscribed sowie einen kontrollierten Host-Neustart prüfen.
+
 ## Vorbereitungsprüfung und verbleibende Betriebsfreigaben
 
 `node --test scripts/staging-config.test.mjs` prüft die tatsächliche Compose-Zusammenführung mit rein synthetischen Werten und ohne Daemon/Containerstart. Negative Fälle decken öffentliche Ports, fehlende oder wiederverwendete Secrets, falsche Datenbank/Origin, Seed-Konfiguration, falsche Mounts und abweichende Image-Provenienz ab. `verify-staging-config.mjs` prüft die externen Dateien und Einstellungen; `--images` vergleicht lokal gepullte Digests, Linux-amd64, Release und OCI-Revision aller drei Image-Arten sowie das Staging-Buildlabel. Es prüft keine Zertifikatskette und ersetzt weder mTLS-Pub/Sub noch Browser- oder Datenbanktests.

@@ -46,6 +46,23 @@ Wichtig: Der vorhandene verify-staging-config.mjs ist an die aktive Staging-Doma
 11. Confirm healthy state and operator validation. Record the healthy timestamp, calculate RPO/RTO only from this run's actual references, and compare with the pre-approved test targets. Record cleanup start/end, exact resources removed or retained, and deletion approval. Cleanup must be scoped to resources created for this run; never delete the source. If evidence retention requires keeping the target, document its owner/expiry and access controls.
 12. Close the change with reviewer sign-off and PASS/FAIL. Acknowledgement or operator sign-off cannot clear a failed health check. A failed check remains FAIL even if later cleanup succeeds.
 
+### MQTT worker private-key permissions on recovered IONOS hosts
+
+Before starting the MQTT worker, verify the actual UID/GID of the approved worker image and the
+numeric group ownership and mode of the mounted MQTT client and receipt private keys.
+Private keys must remain non-world-readable.
+
+On the validated IONOS Staging host the worker runs as UID 101 / GID 102 while both private keys
+are 0640 root:messagebus with host GID 101. The host-specific Compose overlay therefore supplies
+that GID through `group_add` as an additional group for `mqtt-worker`.
+
+Do not assume that numeric GID on a different recovery target. Resolve it from the restored key
+files, configure only the required supplemental group, recreate the MQTT worker, and require a
+successful MQTT subscription before proceeding.
+
+A private-key EACCES, widened key permissions, or fallback to a root worker is an abort condition
+until corrected.
+
 ## Health, integrity, success and abort criteria
 
 Required health: database accepts authenticated query; migration status is complete; web readiness succeeds; required worker heartbeats/progress and MQTT mTLS software-only health succeed; no critical error or secret-leak finding. Required integrity: verified backup digest and manifest; expected migration revision; referential checks; approved synthetic record counts/checksums; attachment consistency; no unexpected production/customer data; audit trail complete. Required functional tests: the approved Staging smoke checklist passes with synthetic fixtures.
