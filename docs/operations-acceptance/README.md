@@ -31,7 +31,7 @@ Operational RPO- und RTO-Testziele sind ≤300 s beziehungsweise ≤4 h. Es sind
 | Operational/SLA Alert Response                    | PENDING                  | Primary-Pfad Run 4 PASSED; allgemeine Bereitschafts-/SLA-Ziele nicht abgenommen                     |
 | Operational RPO/RTO Plan                          | READY FOR APPROVAL       | Testziele freigegeben; repräsentative Quelle, Recovery-Umgebung und Messscope gesondert freizugeben |
 | Operational/SLA RPO/RTO                           | PENDING                  | Kein repräsentativer operativer Messlauf                                                            |
-| IAM Least Privilege                               | BLOCKED                  | `IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId`; kein Workaround                |
+| IAM Least Privilege | BLOCKED - Storage/Recovery scope | Reale Minimalrechtevalidierung fuer den IONOS Storage-/Recovery-Prinzipal fehlt; VPS OS Least Privilege separat PASSED |
 | Staging Recovery preparation                      | READY                    | Runbook, evidence schema and local validate-only preflight prepared; no external execution claimed  |
 | Staging Recovery execution                        | BLOCKED                  | Awaiting approved source/principal; IAM least-privilege status remains separately blocked           |
 | Vertragliche SLA-Abnahme                          | NOT ASSESSED             | Keine Vertragszahlen oder SLA-Abnahme behauptet                                                     |
