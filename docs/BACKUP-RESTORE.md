@@ -22,13 +22,15 @@ Required environment for backup:
 
 To also create and verify an independent offsite copy, set
 `METERWERK_BACKUP_S3_URI` to a dedicated `s3://bucket/meterwerk-backups/...`
-prefix, `METERWERK_BACKUP_S3_KMS_KEY_ID` to a customer-managed KMS key/alias,
-and an external AWS role/provider. The uploader uses SSE-KMS and
-requires a versioned object whose reported size and KMS encryption match. It
-does not accept static credentials as arguments. Provision private access,
-separate account/region replication, lifecycle/retention, KMS policy and
-recovery IAM independently. No Production values are configured in the
-repository.
+prefix, `METERWERK_BACKUP_S3_ENDPOINT` to the S3-compatible HTTPS endpoint,
+`METERWERK_BACKUP_S3_REGION` to the provider region and
+`METERWERK_BACKUP_S3_SSE=AES256`. The uploader applies SSE-S3 AES256 and
+requires a versioned object whose reported size, server-side encryption and
+VersionId match. Credentials are supplied through the standard AWS/S3
+credential provider environment and are never passed as command-line
+arguments or written to the manifest. Provision private access, versioning,
+lifecycle/retention, credential scope and recovery IAM independently.
+No Production credentials are configured in the repository.
 
 To verify or restore, supply `METERWERK_BACKUP_AGE_IDENTITY_FILE` from the
 authorized secret manager. Verify checks manifest, encrypted byte count and
@@ -59,7 +61,7 @@ identity.
 Production operations target one encrypted logical backup daily at 02:00 UTC,
 35 daily and 12 month-end copies subject to data-retention approval, and a
 separate PostgreSQL base+WAL archive with <=5 minute lag. The WAL path,
-offsite provider, KMS, external roles, lifecycle and monthly restore of a real
+offsite provider, server-side encryption, credential scope, lifecycle and monthly restore of a real
 offsite copy must be provisioned and accepted by the responsible operators
 before claiming Production backup/PITR readiness. See
 [Disaster Recovery](DISASTER-RECOVERY.md) for RPO/RTO, incident handling and

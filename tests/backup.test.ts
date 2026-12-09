@@ -6,7 +6,6 @@ import {
   assertLocalRestoreUrl,
   restoreName,
   sha256,
-  validateS3KmsKeyReference,
   validateManifest,
   verifyBackup,
 } from "../scripts/backup";
@@ -59,13 +58,6 @@ describe("backup safety", () => {
     expect(sha256(Buffer.from("meterwerk"))).toBe(
       "658701ac9d74c39c6c118313f1b2aa65473752d22ac025ac7d81dd85f8d54dc2",
     );
-  });
-
-  it("requires an explicit valid customer-controlled S3 KMS key reference", () => {
-    expect(validateS3KmsKeyReference("alias/meterwerk-backups")).toBe(
-      "alias/meterwerk-backups",
-    );
-    expect(() => validateS3KmsKeyReference("plaintext-key-material")).toThrow();
   });
 
   it("fails closed on missing or incomplete recovery evidence", () => {

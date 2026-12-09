@@ -110,16 +110,6 @@ export function sha256(bytes: Uint8Array) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-export function validateS3KmsKeyReference(value: string) {
-  if (
-    !/^(?:arn:aws(?:-[a-z]+)?:kms:[a-z0-9-]+:\d{12}:key\/[a-f0-9-]{16,}|alias\/[A-Za-z0-9/_-]{1,256})$/.test(
-      value,
-    )
-  )
-    throw new Error("S3 KMS key reference invalid");
-  return value;
-}
-
 async function inspectFile(file: string) {
   const hash = createHash("sha256");
   let sizeBytes = 0;
@@ -244,6 +234,7 @@ async function uploadOffsite(
 ) {
   const destination = process.env.METERWERK_BACKUP_S3_URI;
   if (!destination) return;
+
   if (
     !/^s3:\/\/[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]\/meterwerk-backups\/[a-zA-Z0-9/_=.-]+$/.test(
       destination,
@@ -252,48 +243,63 @@ async function uploadOffsite(
     throw new Error(
       "METERWERK_BACKUP_S3_URI must be a dedicated private backup prefix",
     );
+
   const prefix = destination.replace(/\/$/, "");
-  const kmsKeyId = validateS3KmsKeyReference(
-    requireEnv("METERWERK_BACKUP_S3_KMS_KEY_ID"),
-  );
-  const kmsKeyArn = await readProcessOutput("aws", [
-    "kms",
-    "describe-key",
-    "--key-id",
-    kmsKeyId,
-    "--query",
-    "KeyMetadata.Arn",
-    "--output",
-    "text",
-  ]);
-  // AWS credentials are supplied by the standard external credential provider/role.
-  // No credentials are passed on the command line or written to the manifest.
+  const endpoint = requireEnv("METERWERK_BACKUP_S3_ENDPOINT");
+  const region = requireEnv("METERWERK_BACKUP_S3_REGION");
+  const sse = process.env.METERWERK_BACKUP_S3_SSE ?? "AES256";
+
+  const endpointUrl = new URL(endpoint);
+  if (
+    endpointUrl.protocol !== "https:" ||
+    endpointUrl.username ||
+    endpointUrl.password ||
+    (endpointUrl.pathname !== "/" && endpointUrl.pathname !== "")
+  )
+    throw new Error("METERWERK_BACKUP_S3_ENDPOINT must be a clean HTTPS endpoint");
+
+  if (!/^[a-z0-9-]{3,63}$/.test(region))
+    throw new Error("METERWERK_BACKUP_S3_REGION is invalid");
+
+  if (sse !== "AES256")
+    throw new Error("METERWERK_BACKUP_S3_SSE must be AES256");
+
+  const endpointArgs = [
+    "--endpoint-url",
+    endpointUrl.origin,
+    "--region",
+    region,
+  ];
+
+  // Credentials are supplied through the standard AWS/S3 credential provider
+  // environment and are never passed as CLI arguments or written to manifests.
   const encryptedCopy = run("aws", [
     "s3",
     "cp",
     encrypted,
     `${prefix}/${basename(encrypted)}`,
     "--sse",
-    "aws:kms",
-    "--sse-kms-key-id",
-    kmsKeyId,
+    sse,
     "--only-show-errors",
+    ...endpointArgs,
   ]);
   await encryptedCopy.done;
+
   const manifestCopy = run("aws", [
     "s3",
     "cp",
     manifest,
     `${prefix}/${basename(manifest)}`,
     "--sse",
-    "aws:kms",
-    "--sse-kms-key-id",
-    kmsKeyId,
+    sse,
     "--only-show-errors",
+    ...endpointArgs,
   ]);
   await manifestCopy.done;
+
   const uri = new URL(destination);
-  const key = `${uri.pathname.replace(/^\//, "").replace(/\/$/, "")}/${basename(encrypted)}`;
+  const objectPrefix = uri.pathname.replace(/^\//, "").replace(/\/$/, "");
+
   const verifyRemote = async (objectKey: string, size: number) => {
     const remote = JSON.parse(
       await readProcessOutput("aws", [
@@ -304,25 +310,31 @@ async function uploadOffsite(
         "--key",
         objectKey,
         "--query",
-        "{size:ContentLength,sse:ServerSideEncryption,version:VersionId,kmsKeyId:SSEKMSKeyId}",
+        "{size:ContentLength,sse:ServerSideEncryption,version:VersionId}",
         "--output",
         "json",
+        ...endpointArgs,
       ]),
-    ) as { size?: number; sse?: string; version?: string; kmsKeyId?: string };
+    ) as { size?: number; sse?: string; version?: string };
+
     if (
       remote.size !== size ||
-      remote.sse !== "aws:kms" ||
+      remote.sse !== "AES256" ||
       !remote.version ||
-      remote.version === "null" ||
-      remote.kmsKeyId !== kmsKeyArn
+      remote.version === "null"
     )
       throw new Error(
         "Offsite backup encryption, versioning or size verification failed",
       );
   };
-  await verifyRemote(key, expectedBytes);
+
   await verifyRemote(
-    `${uri.pathname.replace(/^\//, "").replace(/\/$/, "")}/${basename(manifest)}`,
+    `${objectPrefix}/${basename(encrypted)}`,
+    expectedBytes,
+  );
+
+  await verifyRemote(
+    `${objectPrefix}/${basename(manifest)}`,
     (await stat(manifest)).size,
   );
 }
