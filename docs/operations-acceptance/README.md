@@ -1,4 +1,4 @@
-﻿# Operatives Abnahmepaket – Non-Production
+# Operatives Abnahmepaket – Non-Production
 
 Konsolidierungsstand: 25.11.2026 UTC. Referenz technische Phase 3: Master `edb5a614dbe11adfa1de49ec1a42d6cf6c5f6f1c`.
 
@@ -33,7 +33,7 @@ Operational RPO- und RTO-Testziele sind ≤300 s beziehungsweise ≤4 h. Es sind
 | Operational/SLA RPO/RTO                           | PENDING                  | Kein repräsentativer operativer Messlauf                                                            |
 | IAM Least Privilege | BLOCKED - Storage/Recovery scope | Reale Minimalrechtevalidierung fuer den IONOS Storage-/Recovery-Prinzipal fehlt; VPS OS Least Privilege separat PASSED |
 | Staging Recovery preparation                      | READY                    | Runbook, evidence schema and local validate-only preflight prepared; no external execution claimed  |
-| Staging Recovery execution                        | BLOCKED                  | Awaiting approved source/principal; IAM least-privilege status remains separately blocked           |
+| Staging Recovery execution | BLOCKED – DB/offsite sub-scope PASSED | Real IONOS versioned readback and isolated PostgreSQL 17 DB restore passed on 2026-12-09; full approved Staging recovery and IAM least-privilege validation remain open |
 | Vertragliche SLA-Abnahme                          | NOT ASSESSED             | Keine Vertragszahlen oder SLA-Abnahme behauptet                                                     |
 | Operational Preparation                           | READY                    | Run-spezifische Recovery-Freigaben fehlen                                                           |
 | Hardware Validation                               | PENDING – separat später | Kein Hardwarebeleg; kein Blocker dieser Non-Production-Closure                                      |

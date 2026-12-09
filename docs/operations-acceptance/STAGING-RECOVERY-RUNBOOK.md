@@ -3,7 +3,7 @@
 Aktueller Status und einzige externe Restpunktliste: [Gesamtbewertung](ASSESSMENT.md). Nachweisklassifizierung: [Evidence Index](EVIDENCE-INDEX.md).
 
 **Preparation:** `READY` (procedure, local guards, and evidence format prepared).  
-**Execution:** `BLOCKED – awaiting approved source/principal`. No Staging restore has been executed by this preparation.  
+**Execution:** `BLOCKED – full Staging recovery not yet accepted`. A real IONOS offsite full-backup readback and isolated PostgreSQL 17 database restore passed on 2026-12-09; this closes only the DB/offsite sub-scope.
 **IAM Least Privilege:** `BLOCKED – awaiting real IONOS ContractUserId`.
 
 This is a non-production procedure. Production, customer data, hardware, IAM policy changes, and unapproved credentials are outside scope. A local/synthetic test proves only the local guard or restore component it exercised; it never changes Staging execution, RPO, RTO, or SLA status.
@@ -84,6 +84,6 @@ Required timeline: run start; incident declaration; selected backup/snapshot and
 | Gate                                | Status                                                                       | Evidence / next action                                                                                                                    |
 | ----------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Local recovery controls and runbook | **STAGING RECOVERY PREPARATION: READY**                                      | Procedure, validate-only preflight and evidence schema prepared; local tests only.                                                        |
-| Real Staging restore execution      | **STAGING RECOVERY EXECUTION: BLOCKED – awaiting approved source/principal** | Obtain explicit non-production source, isolated target, expiring principal, scoped permissions and change approval; then conduct the run. |
+| Real Staging restore execution | **BLOCKED – DB/offsite sub-scope PASSED** | [2026-12-09 evidence](IONOS-OFFSITE-BACKUP-RESTORE-20261209.md) proves exact-version IONOS readback and isolated PostgreSQL 17 DB restore. Full approved Staging recovery, application/worker/MQTT/storage/business validation, RPO/RTO and reviewer approval remain required. |
 | IAM Least Privilege                 | **IAM LEAST PRIVILEGE: BLOCKED – awaiting real IONOS ContractUserId**        | Remains unchanged; no substitute ID or privilege workaround.                                                                              |
 | Operational RPO/RTO acceptance      | **PENDING**                                                                  | Requires actual approved Staging measurement and independent evidence review.                                                             |

@@ -2,9 +2,9 @@
 
 Aktueller operativer Phase-3-Stand: [Gesamtbewertung, externe Restpunkte und Reihenfolge](operations-acceptance/ASSESSMENT.md); [Evidence Index](operations-acceptance/EVIDENCE-INDEX.md). Technische Abnahme CLOSED, Vorbereitung READY, operative Abnahme PENDING EXTERNAL VALIDATION.
 
-## Aktueller Abnahmestand: 12.11.2026
+## Aktueller Abnahmestand: 09.12.2026
 
-Verbindlich ist die [finale Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md): technische synthetische Recovery, WAL/RPO/RTO, Detection, Notification und menschliche Drill-ACK sind bestanden. Recovery und Watchdog besitzen echte Schedule-Nachweise. Operative/SLA-Abnahme bleibt offen; IAM und Staging Recovery bleiben extern blockiert. Die datierten Nachweise unten beschreiben ihren damaligen Stand; frühere fehlende Offsite-/Schedule-Nachweise werden durch die Matrix abgelöst, ohne Fehlerhistorie zu löschen. Dieses Runbook ist keine Betriebsfreigabe.
+Verbindlich ist die [finale Phase-3-Abnahmematrix](acceptance/PHASE-3-FINAL-ACCEPTANCE.md): technische synthetische Recovery, WAL/RPO/RTO, Detection, Notification und menschliche Drill-ACK sind bestanden. Am 09.12.2026 wurde zusätzlich ein realer verschlüsselter Staging-Offsite-Backup über IONOS einschließlich versionsgenauem Readback, SHA-256-Prüfung und isoliertem PostgreSQL-17-DB-Restore bestanden. Operative/SLA-Abnahme bleibt offen; IAM Least Privilege, vollständige Staging-Recovery und operative RPO/RTO bleiben separat offen. Dieses Runbook ist keine Betriebsfreigabe.
 
 ## Scope and current evidence
 
@@ -90,10 +90,10 @@ do not count as a passed drill.
 | Logical backup  | PostgreSQL custom-format `pg_dump`, daily at 02:00 UTC; additionally before schema-changing operations                                                                                                                                  | Platform operator; timestamped encrypted file and manifest                                                                              |
 | PITR source     | PostgreSQL physical base backup plus continuous WAL archive, target archive lag <= 5 min                                                                                                                                                | Database operator; provider metrics and successful PITR evidence                                                                        |
 | Offsite         | Dedicated private, versioned S3 bucket in a separate account/region; prefix `meterwerk-backups/`; independent credentials/role                                                                                                          | Storage operator; object version and server-side encryption check                                                                       |
-| Encryption      | Client-side `age` X25519 recipient encryption before upload; S3 SSE-KMS in transit/offsite                                                                                                                                              | Security owner; public recipient in deployment config, private identity escrowed in external secret manager and offline recovery escrow |
+| Encryption | Client-side `age` X25519 recipient encryption before upload; IONOS S3 SSE-S3 `AES256` for the stored object | Security owner; public recipient in deployment config, private identity separately escrowed |
 | Retention       | 35 daily copies and 12 month-end copies as a starting policy; apply legal/contractual limits and holds before enabling deletion                                                                                                         | Data owner; bucket lifecycle configuration reviewed; newest verified backup protected                                                   |
-| Integrity       | SHA-256 of encrypted bytes, size and format; manifest contains DB name, PostgreSQL server/tool versions, migration version, source SHA, UTC timestamp and backup type; verify before restore and compare remote object size/version/KMS | Backup job and restore verifier; secret-free JSON evidence                                                                              |
-| Restore testing | Weekly isolated synthetic DB restore and PITR in CI; monthly restore of the newest offsite copy into isolated TEST after a provider is configured                                                                                       | Platform operator; evidence report and run ID                                                                                           |
+| Integrity | SHA-256 of encrypted bytes, size and format; manifest contains DB name, PostgreSQL server/tool versions, migration version, source SHA and UTC timestamp; verify before restore and compare remote object size, VersionId and SSE mode | Backup job and restore verifier; secret-free evidence |
+| Restore testing | Weekly isolated synthetic DB restore/PITR in CI; real version-specific IONOS offsite copy readback and isolated PostgreSQL 17 DB restore PASSED on 2026-12-09. Recurring operational evidence remains separate. | Platform operator; evidence report and run ID |
 
 Use `pnpm db:backup backup <unique-file.age>` with `DATABASE_URL`, the full
 40-character `GIT_COMMIT_SHA`, `METERWERK_BACKUP_AGE_RECIPIENT`, and installed
@@ -108,7 +108,7 @@ atomically, and removes plaintext on completion.
 For an independent offsite copy, set `METERWERK_BACKUP_S3_URI` to a dedicated
 private bucket prefix and `METERWERK_BACKUP_S3_KMS_KEY_ID` to an approved
 customer-managed KMS key/alias. The CLI uses the AWS external credential provider
-(instance role/OIDC; never a credential argument), requests SSE-KMS, uploads
+(instance role/OIDC; never a credential argument), requests SSE-S3 `AES256`, uploads
 the encrypted object and manifest, then requires a version ID, matching size,
 and `aws:kms` with the same KMS key reference from `head-object`. Configure bucket versioning, deny public
 access, cross-account/region replication, KMS key policy, retention/lifecycle,
@@ -310,7 +310,7 @@ Für den nächsten Acceptance-Drill muss der verantwortliche Betreiber bereitste
 | Bucket / Prefix | Explizit als TEST/STAGING freigegebener privater Bucket mit dediziertem `s3://<bucket>/meterwerk-backups/<test-prefix>`; Eigentümer und erlaubte Testobjekte benennen.                                                              |
 | Region          | Tatsächliche Bucket-Region als `AWS_REGION`; regionale KMS-Key-Zuordnung bestätigen.                                                                                                                                                |
 | Versioning      | Bucket-Versioning `Enabled`; sowohl Ciphertext als auch Manifest müssen eine echte Version-ID erhalten.                                                                                                                             |
-| KMS             | Aktivierter symmetrischer SSE-KMS-Key im autorisierten Testkontext; ARN oder Alias über `METERWERK_BACKUP_S3_KMS_KEY_ID`; Key-Policy erlaubt nur die freigegebene Rolle.                                                            |
+| Server-side encryption | IONOS S3 SSE-S3 `AES256`; no KMS key identifier is required by the current logical backup implementation. Object VersionId and encryption mode are verified after upload. |
 | IAM Principal   | Explizit freigegebene Test-/Staging-Rolle, vorzugsweise kurzlebige OIDC-/STS-Sitzung, mit dokumentierter Trust-Policy und unabhängig vom ursprünglichen Backup-Host nutzbar. Keine persönlichen oder Production-Zugangsdaten.       |
 | Bucket-Rechte   | `s3:GetBucketVersioning`; für prefixbeschränkte Inventur und Versionsbereinigung `s3:ListBucket` und `s3:ListBucketVersions`.                                                                                                       |
 | Objekt-Rechte   | Auf den Testprefix beschränkt: `s3:PutObject`, `s3:GetObject`, `s3:GetObjectVersion`; bei Multipart-Uploads zusätzlich `s3:AbortMultipartUpload` und `s3:ListMultipartUploadParts`.                                                 |
@@ -321,7 +321,7 @@ Für den nächsten Acceptance-Drill muss der verantwortliche Betreiber bereitste
 Ohne diese konkrete Zuordnung endet die operative Arbeit nach Master-Integration,
 CI und Schedule-/Dispatch-Nachweis. Kein improvisiertes S3-Ziel und keine
 kostenpflichtige Provisionierung. Der nächste Drill muss Upload, Version-ID,
-SSE-KMS-Key, Entfernung der lokalen Ausgangskopie, ausschließlich externen
+SSE-S3-AES256-Nachweis, Entfernung der lokalen Ausgangskopie, ausschließlich externen
 Download, Hash, Entschlüsselung und vollständigen Restore nachweisen.
 
 ## WAL-Betriebsfähigkeit und Messgrenzen
@@ -330,7 +330,7 @@ Download, Hash, Entschlüsselung und vollständigen Restore nachweisen.
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `archive_mode`, WAL-Switch, Target-Recovery | PostgreSQL-17-Drill mit `archive_mode=on`, getrenntem Commit/Switch und benanntem Restore-Punkt samt LSN.                                                                                                                                           |
 | WAL-Shipping                                | Der Drill kopiert WAL in ein isoliertes lokales Archiv. Ein kontinuierlicher externer Uploader ist damit nicht abgenommen.                                                                                                                          |
-| WAL-Verschlüsselung / Offsite               | age und SSE-KMS sind für den logischen Backup-Pfad implementiert. Kontinuierliche verschlüsselte WAL-Offsite-Übertragung bleibt extern zu implementieren und abzunehmen.                                                                            |
+| WAL-Verschlüsselung / Offsite | `age` und IONOS SSE-S3 `AES256` sind für den logischen Backup-Pfad implementiert und real validiert. Kontinuierliche verschlüsselte WAL-Offsite-Übertragung bleibt extern zu implementieren und abzunehmen. |
 | Retention                                   | Zielwerte sind dokumentiert; ein realer WAL-/Base-Backup-Lifecycle ist nicht konfiguriert oder nachgewiesen.                                                                                                                                        |
 | Monitoring / Gap Detection                  | Der Drill prüft `pg_stat_archiver` und die vollständige benötigte Segmentmenge. Das ersetzt keine kontinuierliche Upload-/Lag-Überwachung, Alarmierung oder betriebliche Gap Detection.                                                             |
 | RPO / RTO                                   | Synthetische PITR-Korrektheit ist belegt. End-to-End-Retrieval-, Entschlüsselungs-, Restore-, App-/Worker-Start- und Readiness-Zeiten sind noch nicht als Betriebsdrill gemessen. Die Ziele 24 h / 5 min RPO und 4 h / 8 h RTO bleiben unvalidiert. |
